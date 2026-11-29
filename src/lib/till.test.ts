@@ -21,7 +21,8 @@ describe("till-status offline fields", () => {
     expect(await fetchTillStatus()).toMatchObject({ offlineEnabled: true, maxOfflineHours: 8, warnOfflineHours: 7 })
     // T1-0d: on the page's own address, with the deviceToken cookie.
     expect(fetchMock.mock.calls[0][0]).toBe("/api/pos/till-status")
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: "include", cache: "no-store" })
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: "no-store" })
+    expect(fetchMock.mock.calls[0][1]?.credentials).toBeUndefined()
   })
 
   it("treats a pre-O3 server as offline off, with the default limits", async () => {

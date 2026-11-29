@@ -1,5 +1,5 @@
 // T1-10: two customers at two addresses never share anything on the device or on screen, proven in a real browser
-// against the REAL local stack (multi mode), not the mock API. Opt-in (playwright.config.ts): it runs only with
+// against the REAL local stack, not the mock API. Opt-in (playwright.config.ts): it runs only with
 // STACK_E2E=1 and both addresses, which must be https://<name>.pos.localhost; otherwise it is skipped, saying why.
 // Settings (environment only, never written or printed): STACK_E2E_A_URL, STACK_E2E_B_URL, STACK_E2E_A_EMAIL,
 // STACK_E2E_B_EMAIL (an ADMIN at each customer), STACK_E2E_PASSWORD. docs/2026-11-25-customer-responses.md, section 8.
@@ -320,7 +320,7 @@ const cookiesOf = async (context: BrowserContext, url: string) => {
 }
 
 const storedToken = (state: DeviceState) => {
-  const raw = state.local["bar-talk.auth"]
+  const raw = state.local["pos.auth"]
   return raw ? ((JSON.parse(raw) as { token?: string }).token ?? null) : null
 }
 
@@ -428,7 +428,7 @@ test("device storage: what A keeps (tokens, cookies, cart, name, offline data, c
     const bBranding = atB.local["pos.customer-branding"]
     if (bBranding) expect((JSON.parse(bBranding) as { name: string }).name).toBe(B.name)
     for (const store of ["outbox", "grant", "snapshot", "unlockVerifier"]) {
-      expect(atB.idb[`beacon-pos-offline/${store}`] ?? [], `B's ${store} before B is used`).toEqual([])
+      expect(atB.idb[`pos-offline/${store}`] ?? [], `B's ${store} before B is used`).toEqual([])
     }
     const bCacheUrls = Object.values(atB.caches).flat()
     expect(bCacheUrls.filter((url) => !url.startsWith(`${B.url}/`)), "B's caches hold another address's files").toEqual([])
@@ -461,7 +461,7 @@ test("device storage: what A keeps (tokens, cookies, cart, name, offline data, c
   }
 })
 
-test("sessions: signing in at A, then at B, then back at A, each session is its own", async ({ browser }) => {
+test("sessions: signing in at A, then at B, then back at A, each session is its own; refresh and sign-out", async ({ browser }) => {
   const context = await newContext(browser, A.url)
   try {
     const page = await context.newPage()
@@ -495,10 +495,43 @@ test("sessions: signing in at A, then at B, then back at A, each session is its 
     expect(new URL(A.url).hostname).toBe(aRefresh?.domain)
     expect(new URL(B.url).hostname).toBe(bRefresh?.domain)
 
-    // Signing out at B leaves A signed in.
+    // Refresh with the browser's default credentials: a spoiled access token (answered 401 with an empty body, as an
+    // expired one is) and a reload stay signed in through POST /api/auth/refresh, which carries the refresh cookie.
+    const tokenNow = () => page.evaluate(() => (JSON.parse(localStorage.getItem("pos.auth") ?? "{}") as { token?: string }).token ?? null)
+    const refreshesAt = async (customer: Customer, other: Customer) => {
+      await page.goto(`${customer.url}/dashboard`)
+      await page.evaluate(() => {
+        const stored = JSON.parse(localStorage.getItem("pos.auth") ?? "{}") as { token?: string }
+        localStorage.setItem("pos.auth", JSON.stringify({ ...stored, token: `${(stored.token ?? "").split(".").slice(0, 2).join(".")}.spoiled` }))
+      })
+      const spoiled = await tokenNow()
+      const refresh = page.waitForResponse((res) => res.url() === `${customer.url}/api/auth/refresh` && res.request().method() === "POST", { timeout: 30_000 })
+      await page.reload()
+      const res = await refresh
+      expect(res.status(), `POST /api/auth/refresh at ${customer.label}`).toBe(200)
+      const cookie = (await res.request().headerValue("cookie")) ?? ""
+      expect(/(^|;\s*)refreshToken=/.test(cookie), `the refresh at ${customer.label} carries its refresh cookie`).toBe(true)
+      await signedInAs(customer, other)
+      const now = await tokenNow()
+      expect(now !== null && now !== spoiled, `a new access token at ${customer.label}`).toBe(true)
+    }
+    await refreshesAt(A, B)
+    await refreshesAt(B, A)
+
+    // Signing out at B ends B's session on the server (its refresh cookie is gone and refused) and leaves A signed in.
+    const bCookieBefore = (await cookiesOf(context, B.url)).find((cookie) => cookie.name === "refreshToken")?.value ?? ""
+    const logout = page.waitForResponse((res) => res.url() === `${B.url}/api/auth/logout` && res.request().method() === "POST", { timeout: 30_000 })
     await page.getByRole("button", { name: new RegExp(B.email.replace(/[.+]/g, "\\$&")) }).first().click()
     await page.getByRole("menuitem", { name: "Log out" }).click()
+    expect((await logout).ok(), "POST /api/auth/logout at B").toBe(true)
     await page.waitForURL(/\/login/, { timeout: 30_000 })
+    expect((await cookiesOf(context, B.url)).some((cookie) => cookie.name === "refreshToken"), "B's refresh cookie after sign-out").toBe(false)
+    const replay = await request.newContext({ baseURL: B.url, ...API_OPTIONS, extraHTTPHeaders: { Cookie: `refreshToken=${bCookieBefore}` } })
+    try {
+      expect((await replay.post("/api/auth/refresh")).status(), "B's old refresh cookie after sign-out").toBe(401)
+    } finally {
+      await replay.dispose()
+    }
     await signedInAs(A, B)
   } finally {
     await context.close()
@@ -507,7 +540,7 @@ test("sessions: signing in at A, then at B, then back at A, each session is its 
 
 test("an offline sale at A syncs into A only", async ({ browser }) => {
   const status = await json<{ offlineEnabled?: boolean }>(A.api, "/api/pos/till-status")
-  test.skip(status.offlineEnabled !== true, "offline selling is off in the stack (POS_OFFLINE_ENABLED): backend request 1 in docs/2026-11-25-customer-responses.md, section 8")
+  test.skip(status.offlineEnabled !== true, "offline selling is off in the stack (POS_OFFLINE_ENABLED; the stack turns it on: docs/2026-11-25-customer-responses.md, section 8)")
 
   const tillName = `e2e-till-${RUN}-offline-A`
   const context = await newContext(browser, A.url)
@@ -531,7 +564,7 @@ test("an offline sale at A syncs into A only", async ({ browser }) => {
 
     // Back online: it syncs.
     await context.setOffline(false)
-    const outbox = async () => (await deviceState(page)).idb["beacon-pos-offline/outbox"] as Array<{ clientOrderId: string; status: string }>
+    const outbox = async () => (await deviceState(page)).idb["pos-offline/outbox"] as Array<{ clientOrderId: string; status: string }>
     await expect.poll(async () => (await outbox()).map((entry) => entry.status), { timeout: 150_000 }).toContain("SYNCED")
     const synced = (await outbox()).filter((entry) => entry.status === "SYNCED").map((entry) => entry.clientOrderId)
 
@@ -547,7 +580,7 @@ test("an offline sale at A syncs into A only", async ({ browser }) => {
     await page.goto(`${B.url}/login`)
     const atB = await deviceState(page)
     expect(leaked(atB, Object.fromEntries(synced.map((id, i) => [`A's sale ${i + 1}`, id]))), "A's outbox at B").toEqual([])
-    expect(atB.idb["beacon-pos-offline/outbox"] ?? [], "B's outbox").toEqual([])
+    expect(atB.idb["pos-offline/outbox"] ?? [], "B's outbox").toEqual([])
   } finally {
     await context.close() // the shift and the till: cleanUpE2e after each test
   }

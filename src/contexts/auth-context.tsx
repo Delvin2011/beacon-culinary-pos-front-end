@@ -91,8 +91,8 @@ type RefreshResult =
   | { kind: "unavailable"; error: unknown }
   | { kind: "unavailable"; response: Response };
 
-const AUTH_STORAGE_KEY = "bar-talk.auth";
-const AUTH_LOGOUT_MARKER_KEY = "bar-talk.auth.logged-out";
+const AUTH_STORAGE_KEY = "pos.auth";
+const AUTH_LOGOUT_MARKER_KEY = "pos.auth.logged-out";
 
 // Server sign-out (POST /auth/logout): deletes this browser's refreshToken cookie so the session can't come back
 // through /auth/refresh, and (O2 contract 8.4) ends the session the access token names; an expired token is
@@ -110,7 +110,6 @@ async function requestServerLogout(token: string | null): Promise<void> {
   try {
     await apiFetch("/auth/logout", {
       method: "POST",
-      credentials: "include",
       keepalive: true,
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       timeoutMs: LOGOUT_TIMEOUT_MS,
@@ -125,7 +124,6 @@ async function requestServerLock(token: string): Promise<boolean> {
   try {
     const res = await apiFetch("/pos/lock", {
       method: "POST",
-      credentials: "include",
       headers: { Authorization: `Bearer ${token}` },
       timeoutMs: LOCK_TIMEOUT_MS,
     });
@@ -360,7 +358,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: {
           "Content-Type": "application/json",
         },
-        credentials: "include",
         body: JSON.stringify({ email, password }),
       });
 
@@ -418,7 +415,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await apiFetch("/auth/pin-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({ cashierId, pin }),
       });
 
@@ -569,7 +565,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { kind: "ended" };
         }
 
-        const response = await apiFetch("/auth/refresh", { method: "POST", credentials: "include" });
+        const response = await apiFetch("/auth/refresh", { method: "POST" });
 
         // Burst limit or a block: not a logout. Not retried before Retry-After; the caller decides what to show.
         if (response.status === 429) {
@@ -644,7 +640,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Every outcome is also a connection signal for the till's online/offline indicator.
       const execute = async (token: string | null) => {
         try {
-          const res = await apiFetch(url, { ...requestInit, headers: buildHeaders(token), credentials: "include", timeoutMs });
+          const res = await apiFetch(url, { ...requestInit, headers: buildHeaders(token), timeoutMs });
           const signal = signalForResponse(res.status, customerAnswerOf(res));
           if (signal) reportConnectionSignal(signal);
           return res;

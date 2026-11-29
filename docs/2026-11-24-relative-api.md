@@ -29,9 +29,9 @@ with `/api`. Everything goes through it:
 - the connection check (`/health`), invites (`/auth/invites/*`), till status (`fetchTillStatus()`), the offline
   heartbeat (`sendStatusReport`) and offline sync (`sendBatch`), which no longer take an address.
 
-`NEXT_PUBLIC_AUTH_API_URL` and every `http://localhost:8080` fallback are gone from the app. **Credentials are
-unchanged:** `include` where it was (on one origin it sends the same cookies), `omit` for the invite calls and
-`/health`.
+`NEXT_PUBLIC_AUTH_API_URL` and every `http://localhost:8080` fallback are gone from the app. **Credentials:** no call
+sets them (the browser's same-origin default sends the cookies), except `omit` for the invite calls, `/health` and
+`/public/branding`.
 
 ## 2. Cookies
 
@@ -123,15 +123,11 @@ The `Dockerfile` no longer takes `NEXT_PUBLIC_AUTH_API_URL`: one image for every
 | Workaround | Can it be simplified now? | This slice |
 |---|---|---|
 | Logout without `keepalive` (a keepalive request needing a CORS preflight could be refused) | Yes: on one origin there is no preflight, so `keepalive: true` lets the logout survive the page closing | Comment updated in T1-0d; **turned on in follow-up C1**, and the logout test expects it |
-| Snapshot ETag rebuilt from `snapshotVersion` when the header isn't readable (CORS didn't expose it) | The header is readable on one origin, but keep the fallback: a gateway (Front Door's compression, a cache) may drop or weaken the ETag | Comment updated only. No change planned |
+| Snapshot ETag rebuilt from `snapshotVersion` when the header isn't readable (CORS didn't expose it) | The header is readable on one origin, but keep the fallback: a gateway (Front Door's compression, a cache) may drop or weaken the ETag | Comment updated only; kept by the clean-up slice |
+| `credentials: "include"` on every call (cookies to another origin needed it) | Yes: on one origin the browser's default sends them | Removed in the clean-up slice |
 
 ## 9. Backend requests
 
-- **`devstack/compose.yaml`:** drop the frontend service's `args` (`NEXT_PUBLIC_AUTH_API_URL`) and the per-customer
-  image tag (`beacon-devstack/frontend:${ACTIVE_CUSTOMER}` → `beacon-devstack/frontend`), so switching customer reuses
-  the image. Until then Docker warns that the argument wasn't used; nothing breaks.
-- **`docs/2026-11-23-local-stack.md`:** section 3's frontend contract ("takes the build argument") and host mode (no
-  `NEXT_PUBLIC_AUTH_API_URL` in `.env.local`; `npm run dev` as it is).
 - **Production:** `COOKIE_PATHPREFIX=/api` and Front Door's `/api/*` route with forwarding path `/` (already on the
   go-live list).
 
@@ -139,25 +135,21 @@ The `Dockerfile` no longer takes `NEXT_PUBLIC_AUTH_API_URL`: one image for every
 
 In the backend repository, with `FRONTEND_REPO` pointing at this repository and `FRONTEND_MODE` blank or `container`.
 
-1. `.\devstack\scripts\up.ps1` (builds the frontend image). Note the image id: `docker images beacon-devstack/frontend*`.
-2. At `https://beaconculinary.pos.localhost/`, with DevTools' Network tab open:
-   - [ ] every API call goes to `https://beaconculinary.pos.localhost/api/...`; none shows "(ServiceWorker)" as its source;
+1. `.\devstack\scripts\up.ps1` (builds the one frontend image, `pos-devstack/frontend`, for every customer).
+2. At `https://demo.pos.localhost/`, with DevTools' Network tab open:
+   - [ ] every API call goes to `https://demo.pos.localhost/api/...`; none shows "(ServiceWorker)" as its source;
    - [ ] password sign-in as the admin works;
    - [ ] Application → Cookies: `refreshToken` has Path `/api/auth/refresh`;
    - [ ] refresh: delete the access token from storage (or wait for it to expire) and reload: still signed in, and
          `POST /api/auth/refresh` answered 200;
    - [ ] `.\devstack\scripts\plan-today.ps1`, then on the till (`/pos/login`): PIN sign-in and a cash sale;
    - [ ] the kitchen display (`/kitchen`) shows the order within 5 seconds (the stream at `/api/kitchen/orders/stream`).
-3. `.\devstack\scripts\up.ps1 -Customer testcustomer`. **The same image:** the id from step 1 is unchanged (once the
-   compose change in section 9 is made; until then compose rebuilds per customer, from the same code).
-4. Step 2 again at `https://testcustomer.pos.localhost/`, signing in as its first admin (the invite link `up.ps1`
-   printed, or `reset.ps1 -Customer testcustomer` for a new one); `plan-today.ps1` first.
-5. [ ] `https://beaconculinary.pos.localhost/` now answers 503 "not the active customer".
-6. [ ] `.\devstack\scripts\smoke.ps1` passes.
+3. Step 2 again at `https://testcustomer.pos.localhost/` (served at the same time, from the same image), signing in as
+   its first admin (the invite link `up.ps1` printed, or `reset.ps1 -Customer testcustomer` for a new one).
+4. [ ] `.\devstack\scripts\smoke.ps1` passes.
 
 ## 11. Follow-ups
 
-- The backend requests in section 9.
 - Remove `NEXT_PUBLIC_AUTH_API_URL` from your own `.env.local`: nothing reads it (checked: its value is in no build file).
 
 Done on `feature/t1-0d-follow-ups` (section 13): keepalive on logout, `images.unoptimized`, the main-path e2e tests.
@@ -184,3 +176,5 @@ T1-0d:
 | C2 | `images: { unoptimized: true }` in every phase (`docs/2026-11-24-frontend-container.md`, section 4) | `next.config.mjs`, `src/lib/dev-api-proxy.test.ts` |
 | C3 | Main-path e2e tests (section 5) | `e2e/main-path.spec.ts` (new), `e2e/mock-api.ts` |
 | C4 | This section and the notes it updates | `docs/2026-11-24-relative-api.md`, `docs/2026-11-24-frontend-container.md` |
+
+**Removed in the clean-up slice (`feature/cleanup-frontend`):** `credentials: "include"` (the stack spec proves refresh and sign-out without it), the last old names (offline database `pos-offline`, storage keys `pos.*`, package `pos-frontend`) and these docs' notes on the separate API address and the per-customer stack.

@@ -44,7 +44,7 @@ async function sellCurryForCash(page: Page, api: MockApi) {
 }
 
 const storedToken = (page: Page) =>
-  page.evaluate(() => (JSON.parse(localStorage.getItem("bar-talk.auth") ?? "{}") as { token?: string }).token ?? null)
+  page.evaluate(() => (JSON.parse(localStorage.getItem("pos.auth") ?? "{}") as { token?: string }).token ?? null)
 
 test("password sign-in, then still signed in after the access token expires (refresh through /api/auth/refresh)", async ({ context, page }) => {
   const api = await mockApi(context)

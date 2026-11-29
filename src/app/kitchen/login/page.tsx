@@ -62,7 +62,7 @@ export default function KitchenLoginPage() {
   const loadTiles = useCallback(() => {
     setTilesLoading(true);
     setTilesError(null);
-    apiFetch("/users/login-tiles?screen=KITCHEN", { credentials: "include", timeoutMs: null })
+    apiFetch("/users/login-tiles?screen=KITCHEN", { timeoutMs: null })
       .then(async (res) => {
         if (!res.ok) throw new Error(`Server returned ${res.status}`);
         const data = (await res.json()) as unknown;

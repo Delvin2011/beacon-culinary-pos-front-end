@@ -271,7 +271,7 @@ describe("invite page", () => {
 
   it("runs outside the app's auth providers and loads nothing from another site", async () => {
     openLink(`#t=${TOKEN}`)
-    localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co" } }))
+    localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co" } }))
     fetchMock.mockResolvedValueOnce(jsonResponse(cashierLookup))
     const { container } = render(
       <Providers>

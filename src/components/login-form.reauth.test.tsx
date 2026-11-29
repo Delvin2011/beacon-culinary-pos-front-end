@@ -27,7 +27,7 @@ function signInResponse(role: string): Response {
 
 function renderForm({ signedInAs }: { signedInAs?: string } = {}) {
   if (signedInAs) {
-    localStorage.setItem("bar-talk.auth", JSON.stringify({ token: token(signedInAs), user: { email: "me@x.co", role: signedInAs } }))
+    localStorage.setItem("pos.auth", JSON.stringify({ token: token(signedInAs), user: { email: "me@x.co", role: signedInAs } }))
   }
   render(
     <AuthProvider>

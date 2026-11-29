@@ -14,7 +14,7 @@ const sessionEndedBody = (reason: string) => ({ error: "x", code: "SESSION_ENDED
 
 function renderAuth(signedIn = true): () => Auth {
   if (signedIn) {
-    localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "t@x.co", role: "CASHIER", cashierId: 17 } }))
+    localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "t@x.co", role: "CASHIER", cashierId: 17 } }))
   }
   let current: Auth | undefined
   function Probe() {
@@ -70,7 +70,7 @@ describe("401 SESSION_ENDED", () => {
     expect(res?.status).toBe(401)
     expect(callsTo("/auth/refresh")).toHaveLength(0)
     expect(auth().isAuthenticated).toBe(false)
-    expect(localStorage.getItem("bar-talk.auth")).toBeNull()
+    expect(localStorage.getItem("pos.auth")).toBeNull()
     expect(ending).toHaveBeenCalledWith("SESSION_ENDED")
     expect(auth().sessionEndedNotice).toBe(message)
   })
@@ -136,7 +136,8 @@ describe("Lock till", () => {
     expect(ending).toHaveBeenCalledWith("LOCK")
     const [url, init] = callsTo("/pos/lock")[0]
     expect(String(url)).toBe("/api/pos/lock")
-    expect(init).toMatchObject({ method: "POST", credentials: "include" })
+    expect(init).toMatchObject({ method: "POST" })
+    expect(init?.credentials).toBeUndefined()
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer a.b.c")
     expect(auth().isAuthenticated).toBe(false)
     expect(callsTo("/auth/logout")).toHaveLength(0)

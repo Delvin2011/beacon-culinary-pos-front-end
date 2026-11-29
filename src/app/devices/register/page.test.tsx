@@ -62,7 +62,7 @@ const calls = (method: string, path: string) =>
 const bodyOf = (method: string, path: string, index = 0) => JSON.parse(String(calls(method, path)[index]?.[1]?.body))
 
 function renderAs(role: string) {
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co", role } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co", role } }))
   render(
     <AuthProvider>
       <RegisterTillPage />
@@ -173,7 +173,7 @@ describe("Register this till: outcomes", () => {
     expect(screen.getByRole("link", { name: "Manage tills" })).toHaveAttribute("href", "/devices")
 
     await clickButton("Sign out and return to the POS")
-    expect(localStorage.getItem("bar-talk.auth")).toBeNull()
+    expect(localStorage.getItem("pos.auth")).toBeNull()
     expect(calls("POST", "/auth/logout")).toHaveLength(1)
     expect(replace).toHaveBeenCalledWith("/pos/login")
   })

@@ -21,7 +21,7 @@ const fetchMock = vi.fn<typeof fetch>()
 const STORED = JSON.stringify({ token: "a.b.c", user: { email: "t@x.co", name: "Thandi", role: "CASHIER", cashierId: 17 } })
 
 function renderSignedIn(): () => Auth {
-  localStorage.setItem("bar-talk.auth", STORED)
+  localStorage.setItem("pos.auth", STORED)
   let current: Auth | undefined
   function Probe() {
     current = useContext(AuthContext)
@@ -65,7 +65,7 @@ describe.each(ANSWERS)("%s", (_name, answer) => {
     expect(status).toBe(answer().status)
     expect(auth().isAuthenticated).toBe(true)
     expect(auth().token).toBe("a.b.c")
-    expect(localStorage.getItem("bar-talk.auth")).toBe(STORED)
+    expect(localStorage.getItem("pos.auth")).toBe(STORED)
     expect(authPaths()).toEqual([])
     expect(document.cookie).toContain("deviceToken=till-1")
     document.cookie = "deviceToken=; path=/; max-age=0"
@@ -89,6 +89,6 @@ describe("while suspended", () => {
     expect(error).toBeInstanceOf(CustomerSuspendedError)
     expect(fetchMock.mock.calls.length).toBe(sent)
     expect(auth().isAuthenticated).toBe(true)
-    expect(localStorage.getItem("bar-talk.auth")).toBe(STORED)
+    expect(localStorage.getItem("pos.auth")).toBe(STORED)
   })
 })

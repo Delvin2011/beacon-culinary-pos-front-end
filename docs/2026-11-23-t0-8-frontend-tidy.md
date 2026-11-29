@@ -158,8 +158,8 @@ None duplicates a site setting (`src/lib/site-settings.ts`). Candidates if the b
 - Backend: the kitchen retention setting above.
 - T1: branding and site-locale endpoints feeding `brand.ts` and `locale.ts`; reports formatted with `meta.currency`
   and `meta.timezone`.
-- Storage keys `bar-talk.*` and the IndexedDB name `beacon-pos-offline` still carry old names (analysis C8); rename
-  before many tills exist (the offline database needs a migration).
+- Done in the clean-up slice: the storage keys are `pos.*` and the IndexedDB name is `pos-offline` (analysis C8), with
+  no migration (no production data; each customer address starts with fresh storage).
 - The legacy `src/metadatafiles/phase1-frontend-detailed.md` still names meal types; it is documentation, not code.
 
 ## Files

@@ -67,7 +67,7 @@ const bodyOf = (method: string, pathEnd: string) => {
 }
 
 function renderAs(role: string) {
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co", role } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co", role } }))
   render(
     <AuthProvider>
       <RegisteredTillsPage />

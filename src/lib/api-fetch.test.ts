@@ -24,18 +24,18 @@ afterEach(() => {
 describe("apiFetch", () => {
   it("calls /api + the path with the caller's options and a time limit", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true }))
-    const res = await apiFetch("/orders", { method: "POST", credentials: "include", body: "{}" })
+    const res = await apiFetch("/orders", { method: "POST", cache: "no-store", body: "{}" })
     expect(await res.json()).toEqual({ ok: true })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe("/api/orders")
-    expect(init).toMatchObject({ method: "POST", credentials: "include", body: "{}" })
+    expect(init).toMatchObject({ method: "POST", cache: "no-store", body: "{}" })
     expect(init?.signal).toBeInstanceOf(AbortSignal)
   })
 
   it("timeoutMs: null is a plain fetch, with the options exactly as given", async () => {
     fetchMock.mockResolvedValue(json(200, {}))
-    await apiFetch("/auth/login", { method: "POST", credentials: "include", timeoutMs: null })
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/login", { method: "POST", credentials: "include" })
+    await apiFetch("/auth/login", { method: "POST", cache: "no-store", timeoutMs: null })
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/login", { method: "POST", cache: "no-store" })
   })
 
   it("marks the customer suspended, and the response still reaches the caller", async () => {

@@ -10,13 +10,10 @@ From the local stack doc, section 3, and how `devstack/compose.yaml` uses the im
 | Requirement | How the image meets it |
 |---|---|
 | A `Dockerfile` at the repository root | `Dockerfile`; compose builds with this repository as the context (`FRONTEND_REPO`) |
-| ~~Takes the build argument `NEXT_PUBLIC_AUTH_API_URL`~~ | Gone with T1-0d (section 6): no API address is built in |
 | Serves on port 3000, all interfaces | `PORT=3000`, `HOSTNAME=0.0.0.0` in the image (compose sets the same) |
 | Next's `output: 'standalone'` server | `node server.js` from `.next/standalone` |
 
-Since T1-0d the app calls `/api` on the page's own address, so one image serves every customer address. Until the
-backend's `compose.yaml` drops its `args` (section 6), compose still passes `NEXT_PUBLIC_AUTH_API_URL`: Docker only
-warns that the argument wasn't used.
+Since T1-0d the app calls `/api` on the page's own address, so one image serves every customer address.
 
 ## 2. The stages
 
@@ -66,18 +63,16 @@ On 2026-11-23, with Node 24 (the image uses Node 20):
 1. **The context.** A script copied the repository into a scratch folder with the `.dockerignore` rules applied as
    Docker applies them (patterns from the context root, `*` within one path segment, `**` across any). Result: 416
    files, 5 MB; no `.env*`, `.git`, `node_modules`, `.next`, `sw.js` or zip.
-2. **The build stage.** In that copy (not a git repository, no `.env.local`): `npm ci`, then the `RUN` script with
-   `NEXT_PUBLIC_AUTH_API_URL=https://beaconculinary.pos.localhost/api` and an empty `POS_APP_BUILD_ID`. Lint, type
-   check and build passed; build id `0.1.0-nogit-…`; `public/sw.js` written.
-3. **The argument checks**, run in `sh`: no API address: exit 1 with the message; empty build id: removed (Next makes
-   one); a given build id: used.
+2. **The build stage.** In that copy (not a git repository, no `.env.local`): `npm ci`, then the `RUN` script with an
+   empty `POS_APP_BUILD_ID`. Lint, type check and build passed; build id `0.1.0-nogit-…`; `public/sw.js` written.
+3. **The build id**, run in `sh`: empty: removed (Next makes one); a given build id: used.
 4. **The runner stage.** The three folders assembled as the `COPY` lines do, then `PORT=3000 HOSTNAME=0.0.0.0 node
    server.js`: `/pos/login`, `/login`, `/board`, `/sw.js` and a static chunk answered 200; the health-check command
-   exited 0; the API address was inlined in 8 client chunks and `localhost:8080` in none; no `.env` in the runner.
+   exited 0; no `.env` in the runner.
 5. **Repository checks:** lint clean, `tsc` clean, Vitest 142 files and 1,175 tests passed.
 
-Steps 2 to 4 were run for T1-L0-FE, when the image still took `NEXT_PUBLIC_AUTH_API_URL`. T1-0d removed it; the
-same build without it, followed by `npm run check:build`, is what `npm run test:e2e` runs (2026-11-24: passed).
+Steps 2 to 4 were run for T1-L0-FE, before T1-0d took the API address out of the image. The build as it is now,
+followed by `npm run check:build`, runs in `npm run test:e2e` and in the backend's `check-all.ps1`.
 
 Not checked here (needs Docker): the image itself (Node 20, Debian, the `node` user's file permissions, the health
 check as Docker runs it), and the image behind Caddy on the stack.
@@ -100,8 +95,8 @@ From the frontend repository, in PowerShell.
 **1. Build and run on its own.**
 
 ```powershell
-docker build -t beacon-frontend:check .        # the log ends with "check:build: no backend address in the build"
-docker run -d --name fe-check -p 127.0.0.1:3000:3000 beacon-frontend:check
+docker build -t pos-frontend:check .        # the log ends with "check:build: no backend address in the build"
+docker run -d --name fe-check -p 127.0.0.1:3000:3000 pos-frontend:check
 ```
 
 **2. Check it.**
@@ -119,7 +114,7 @@ docker rm -f fe-check
 **3. No address in the image.** The client code calls `/api` and names no backend:
 
 ```powershell
-docker run --rm beacon-frontend:check sh -c "grep -rl 'localhost:8080' /app/.next /app/public | wc -l"   # 0
+docker run --rm pos-frontend:check sh -c "grep -rl 'localhost:8080' /app/.next /app/public | wc -l"   # 0
 ```
 
 **4. On the stack.** In the backend repository (`FRONTEND_REPO` pointing at this repository, `FRONTEND_MODE`
@@ -130,17 +125,13 @@ blank or `container`):
 .\devstack\scripts\status.ps1
 ```
 
-Then open `https://beaconculinary.pos.localhost/`: the sign-in page with its picture; sign in; the browser's
-network tab shows API calls to `https://beaconculinary.pos.localhost/api/...`. `docker compose -p beacon-devstack
-logs frontend` shows the server ready and no errors.
+Then open `https://demo.pos.localhost/`: the sign-in page with the customer's name; sign in; the browser's network
+tab shows API calls to `https://demo.pos.localhost/api/...`. `docker compose -p pos-devstack logs frontend` shows the
+server ready and no errors.
 
 ## 6. T1-0d (done)
 
 T1-0d makes every API call go to `/api` on the page's own address, so one image serves every customer
 (`docs/2026-11-24-relative-api.md`). Done in the `Dockerfile`: `ARG NEXT_PUBLIC_AUTH_API_URL` and its check are gone
-(`POS_APP_BUILD_ID` stays), and the build runs `npm run check:build`.
-
-**Backend request (`devstack/compose.yaml`):** drop the frontend service's `args` and the per-customer image tag
-(`beacon-devstack/frontend:${ACTIVE_CUSTOMER}` → `beacon-devstack/frontend`), so switching customer reuses the image
-instead of rebuilding it; and update the local stack doc's section 3 ("takes the build argument") and host mode (no
-`NEXT_PUBLIC_AUTH_API_URL` in `.env.local`).
+(`POS_APP_BUILD_ID` stays), and the build runs `npm run check:build`. The stack's compose passes only
+`POS_APP_BUILD_ID` and builds one image, `pos-devstack/frontend`, for every customer.
