@@ -16,7 +16,7 @@ heartbeat and the service worker, which caches only the app shell.
 
 ## What the till stores
 
-Everything below is in IndexedDB, database `beacon-pos-offline` (version 1), in this browser only.
+Everything below is in IndexedDB, database `pos-offline` (version 1), in this browser only.
 
 | Store | What it holds | Written when |
 |---|---|---|

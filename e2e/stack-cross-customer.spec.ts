@@ -1,5 +1,5 @@
 // T1-10: two customers at two addresses never share anything on the device or on screen, proven in a real browser
-// against the REAL local stack (multi mode), not the mock API. Opt-in (playwright.config.ts): it runs only with
+// against the REAL local stack, not the mock API. Opt-in (playwright.config.ts): it runs only with
 // STACK_E2E=1 and both addresses, which must be https://<name>.pos.localhost; otherwise it is skipped, saying why.
 // Settings (environment only, never written or printed): STACK_E2E_A_URL, STACK_E2E_B_URL, STACK_E2E_A_EMAIL,
 // STACK_E2E_B_EMAIL (an ADMIN at each customer), STACK_E2E_PASSWORD. docs/2026-11-25-customer-responses.md, section 8.
@@ -540,7 +540,7 @@ test("sessions: signing in at A, then at B, then back at A, each session is its 
 
 test("an offline sale at A syncs into A only", async ({ browser }) => {
   const status = await json<{ offlineEnabled?: boolean }>(A.api, "/api/pos/till-status")
-  test.skip(status.offlineEnabled !== true, "offline selling is off in the stack (POS_OFFLINE_ENABLED): backend request 1 in docs/2026-11-25-customer-responses.md, section 8")
+  test.skip(status.offlineEnabled !== true, "offline selling is off in the stack (POS_OFFLINE_ENABLED; the stack turns it on: docs/2026-11-25-customer-responses.md, section 8)")
 
   const tillName = `e2e-till-${RUN}-offline-A`
   const context = await newContext(browser, A.url)
