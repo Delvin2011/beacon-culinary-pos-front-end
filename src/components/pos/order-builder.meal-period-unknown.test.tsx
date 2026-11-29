@@ -30,7 +30,7 @@ const periodLoads = () => paths().filter((p) => p === "/meal-periods").length
 const menuLoads = (name: string) => paths().filter((p) => p === `/menu/today?period=${encodeURIComponent(name)}`).length
 
 function renderBuilder() {
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co", name: "Me", role: "CASHIER" } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co", name: "Me", role: "CASHIER" } }))
   render(
     <AuthProvider>
       <PosOrderBuilder

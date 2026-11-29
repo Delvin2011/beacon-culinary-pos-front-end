@@ -67,7 +67,7 @@ function newEntry(seq: number): NewOutboxEntry {
 }
 
 function signIn(role = "CASHIER") {
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "t@x.co", name: "Thandi", role, cashierId: 17 } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "t@x.co", name: "Thandi", role, cashierId: 17 } }))
 }
 
 function renderAuth(): () => Auth {
@@ -128,7 +128,7 @@ describe("401 TENANT_MISMATCH", () => {
     expect(callsTo("/auth/refresh")).toHaveLength(0)
     expect(callsTo("/orders")).toHaveLength(1)
     expect(auth().isAuthenticated).toBe(false)
-    expect(localStorage.getItem("bar-talk.auth")).toBeNull()
+    expect(localStorage.getItem("pos.auth")).toBeNull()
     expect(ending).toHaveBeenCalledWith("SESSION_ENDED")
     expect(auth().sessionEndedNotice).toBe(sessionEndedMessage(null))
     await expectOfflineDataKept()

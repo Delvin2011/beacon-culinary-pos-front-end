@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-18T10:00:00Z"))
   localStorage.clear()
   sessionStorage.clear()
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "t@x.co", name: "Thandi", role: "CASHIER", cashierId: 17 } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "t@x.co", name: "Thandi", role: "CASHIER", cashierId: 17 } }))
   online = false
   serverUp = false
   offline = { tillStatus, snapshot: parseSnapshot(snapshotBody), snapshotReceivedAt: "2026-11-18T07:15:00Z" }

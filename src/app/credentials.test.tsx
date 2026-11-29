@@ -22,7 +22,7 @@ function json(status: number, body: unknown): Response {
 }
 
 function renderAuth(signedIn = false): () => Auth {
-  if (signedIn) localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co" } }))
+  if (signedIn) localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co" } }))
   let current: Auth | undefined
   function Probe() {
     current = useContext(AuthContext)

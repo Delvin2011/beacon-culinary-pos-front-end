@@ -46,7 +46,7 @@ const outboxStatuses = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<string[]>((resolve, reject) => {
-        const open = indexedDB.open("beacon-pos-offline")
+        const open = indexedDB.open("pos-offline")
         open.onerror = () => reject(open.error)
         open.onsuccess = () => {
           const request = open.result.transaction("outbox").objectStore("outbox").getAll()

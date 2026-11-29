@@ -25,7 +25,7 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   localStorage.setItem(
-    "bar-talk.auth",
+    "pos.auth",
     JSON.stringify({ token: "a.b.c", user: { email: "17", name: "Thandi Mokoena", role: "CASHIER", cashierId: 17 } }),
   )
   outboxEntries = []

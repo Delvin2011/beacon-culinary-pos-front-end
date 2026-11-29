@@ -320,7 +320,7 @@ const cookiesOf = async (context: BrowserContext, url: string) => {
 }
 
 const storedToken = (state: DeviceState) => {
-  const raw = state.local["bar-talk.auth"]
+  const raw = state.local["pos.auth"]
   return raw ? ((JSON.parse(raw) as { token?: string }).token ?? null) : null
 }
 
@@ -428,7 +428,7 @@ test("device storage: what A keeps (tokens, cookies, cart, name, offline data, c
     const bBranding = atB.local["pos.customer-branding"]
     if (bBranding) expect((JSON.parse(bBranding) as { name: string }).name).toBe(B.name)
     for (const store of ["outbox", "grant", "snapshot", "unlockVerifier"]) {
-      expect(atB.idb[`beacon-pos-offline/${store}`] ?? [], `B's ${store} before B is used`).toEqual([])
+      expect(atB.idb[`pos-offline/${store}`] ?? [], `B's ${store} before B is used`).toEqual([])
     }
     const bCacheUrls = Object.values(atB.caches).flat()
     expect(bCacheUrls.filter((url) => !url.startsWith(`${B.url}/`)), "B's caches hold another address's files").toEqual([])
@@ -531,7 +531,7 @@ test("an offline sale at A syncs into A only", async ({ browser }) => {
 
     // Back online: it syncs.
     await context.setOffline(false)
-    const outbox = async () => (await deviceState(page)).idb["beacon-pos-offline/outbox"] as Array<{ clientOrderId: string; status: string }>
+    const outbox = async () => (await deviceState(page)).idb["pos-offline/outbox"] as Array<{ clientOrderId: string; status: string }>
     await expect.poll(async () => (await outbox()).map((entry) => entry.status), { timeout: 150_000 }).toContain("SYNCED")
     const synced = (await outbox()).filter((entry) => entry.status === "SYNCED").map((entry) => entry.clientOrderId)
 
@@ -547,7 +547,7 @@ test("an offline sale at A syncs into A only", async ({ browser }) => {
     await page.goto(`${B.url}/login`)
     const atB = await deviceState(page)
     expect(leaked(atB, Object.fromEntries(synced.map((id, i) => [`A's sale ${i + 1}`, id]))), "A's outbox at B").toEqual([])
-    expect(atB.idb["beacon-pos-offline/outbox"] ?? [], "B's outbox").toEqual([])
+    expect(atB.idb["pos-offline/outbox"] ?? [], "B's outbox").toEqual([])
   } finally {
     await context.close() // the shift and the till: cleanUpE2e after each test
   }

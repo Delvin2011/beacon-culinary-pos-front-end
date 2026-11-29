@@ -81,7 +81,7 @@ function SessionProbe() {
 }
 
 function renderPos(signedIn: typeof thandi = thandi) {
-  localStorage.setItem("bar-talk.auth", JSON.stringify(signedIn))
+  localStorage.setItem("pos.auth", JSON.stringify(signedIn))
   return render(
     <AuthProvider>
       <ConnectionProvider>

@@ -91,8 +91,8 @@ type RefreshResult =
   | { kind: "unavailable"; error: unknown }
   | { kind: "unavailable"; response: Response };
 
-const AUTH_STORAGE_KEY = "bar-talk.auth";
-const AUTH_LOGOUT_MARKER_KEY = "bar-talk.auth.logged-out";
+const AUTH_STORAGE_KEY = "pos.auth";
+const AUTH_LOGOUT_MARKER_KEY = "pos.auth.logged-out";
 
 // Server sign-out (POST /auth/logout): deletes this browser's refreshToken cookie so the session can't come back
 // through /auth/refresh, and (O2 contract 8.4) ends the session the access token names; an expired token is

@@ -55,7 +55,7 @@ let unlockResponse: () => Response
 let staffList: StaffMember[]
 
 function renderAs(role: string) {
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co", role } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co", role } }))
   render(
     <AuthProvider>
       <StaffPage />

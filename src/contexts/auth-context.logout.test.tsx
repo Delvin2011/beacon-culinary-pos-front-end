@@ -8,7 +8,7 @@ type Auth = NonNullable<ContextType<typeof AuthContext>>
 const fetchMock = vi.fn<typeof fetch>()
 
 function renderSignedIn(): () => Auth {
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co", role: "ADMIN" } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "admin@x.co", role: "ADMIN" } }))
   let current: Auth | undefined
   function Probe() {
     current = useContext(AuthContext)
@@ -41,7 +41,7 @@ describe("sign-out (POST /auth/logout)", () => {
     const auth = renderSignedIn()
     let storedWhenCalled: string | null = "not called"
     fetchMock.mockImplementation(async () => {
-      storedWhenCalled = localStorage.getItem("bar-talk.auth")
+      storedWhenCalled = localStorage.getItem("pos.auth")
       return new Response(null, { status: 204 })
     })
 

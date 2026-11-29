@@ -65,7 +65,7 @@ beforeEach(() => {
   clearAutoPrinted()
   resetReceiptSettingsCache()
   resetPrintSettingsSnapshot()
-  localStorage.setItem("bar-talk.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co", name: "Me", role: "CASHIER" } }))
+  localStorage.setItem("pos.auth", JSON.stringify({ token: "a.b.c", user: { email: "me@x.co", name: "Me", role: "CASHIER" } }))
   printed = []
   settingsResponse = () =>
     ok({ receiptTitle: "Tax Invoice", businessName: "Canteen at Riverside Park", addressLines: [], phone: null, vatNumber: null, footerText: null, showVatLine: true })

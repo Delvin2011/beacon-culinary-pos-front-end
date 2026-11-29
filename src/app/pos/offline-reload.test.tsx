@@ -56,7 +56,7 @@ beforeEach(async () => {
   sessionStorage.clear()
   // The cashier stays signed in across the reload (restored without a server call).
   localStorage.setItem(
-    "bar-talk.auth",
+    "pos.auth",
     JSON.stringify({ token: "a.b.c", user: { email: "thandi@x.co", name: "Thandi Mokoena", role: "CASHIER", cashierId: 17 } }),
   )
   // No connection at all.
