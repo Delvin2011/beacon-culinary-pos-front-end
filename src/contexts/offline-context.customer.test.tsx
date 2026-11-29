@@ -13,7 +13,7 @@ import { setServerTimeOffset } from "@/lib/offline/server-time"
 import { grantBody, snapshotBody } from "@/lib/offline/test-fixtures"
 
 const thandi = { email: "thandi@x.co", cashierId: 17, role: "CASHIER" }
-const authFetch = (path: string, init?: RequestInit) => apiFetch(path, { ...init, credentials: "include" })
+const authFetch = (path: string, init?: RequestInit) => apiFetch(path, init)
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: thandi, isAuthenticated: true, authFetch, endOfflineSession: vi.fn() }) }))
 vi.mock("@/hooks/use-shift", () => ({ useShift: () => ({ shift: { id: 412 } }) }))
 vi.mock("@/contexts/connection-context", async () => {

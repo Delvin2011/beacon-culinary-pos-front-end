@@ -24,9 +24,9 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-// The signed-in user's authFetch, as the auth context makes it: apiFetch with credentials.
+// The signed-in user's authFetch, as the auth context makes it: apiFetch.
 const auth = {
-  authFetch: (path: string, init?: RequestInit) => apiFetch(path, { ...init, credentials: "include" }),
+  authFetch: (path: string, init?: RequestInit) => apiFetch(path, init),
   isAuthenticated: true,
   isLoading: false,
   user: { email: "admin@x.co", name: "Admin", role: "ADMIN" },

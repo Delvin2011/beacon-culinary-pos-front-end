@@ -461,7 +461,7 @@ test("device storage: what A keeps (tokens, cookies, cart, name, offline data, c
   }
 })
 
-test("sessions: signing in at A, then at B, then back at A, each session is its own", async ({ browser }) => {
+test("sessions: signing in at A, then at B, then back at A, each session is its own; refresh and sign-out", async ({ browser }) => {
   const context = await newContext(browser, A.url)
   try {
     const page = await context.newPage()
@@ -495,10 +495,43 @@ test("sessions: signing in at A, then at B, then back at A, each session is its 
     expect(new URL(A.url).hostname).toBe(aRefresh?.domain)
     expect(new URL(B.url).hostname).toBe(bRefresh?.domain)
 
-    // Signing out at B leaves A signed in.
+    // Refresh with the browser's default credentials: a spoiled access token (answered 401 with an empty body, as an
+    // expired one is) and a reload stay signed in through POST /api/auth/refresh, which carries the refresh cookie.
+    const tokenNow = () => page.evaluate(() => (JSON.parse(localStorage.getItem("pos.auth") ?? "{}") as { token?: string }).token ?? null)
+    const refreshesAt = async (customer: Customer, other: Customer) => {
+      await page.goto(`${customer.url}/dashboard`)
+      await page.evaluate(() => {
+        const stored = JSON.parse(localStorage.getItem("pos.auth") ?? "{}") as { token?: string }
+        localStorage.setItem("pos.auth", JSON.stringify({ ...stored, token: `${(stored.token ?? "").split(".").slice(0, 2).join(".")}.spoiled` }))
+      })
+      const spoiled = await tokenNow()
+      const refresh = page.waitForResponse((res) => res.url() === `${customer.url}/api/auth/refresh` && res.request().method() === "POST", { timeout: 30_000 })
+      await page.reload()
+      const res = await refresh
+      expect(res.status(), `POST /api/auth/refresh at ${customer.label}`).toBe(200)
+      const cookie = (await res.request().headerValue("cookie")) ?? ""
+      expect(/(^|;\s*)refreshToken=/.test(cookie), `the refresh at ${customer.label} carries its refresh cookie`).toBe(true)
+      await signedInAs(customer, other)
+      const now = await tokenNow()
+      expect(now !== null && now !== spoiled, `a new access token at ${customer.label}`).toBe(true)
+    }
+    await refreshesAt(A, B)
+    await refreshesAt(B, A)
+
+    // Signing out at B ends B's session on the server (its refresh cookie is gone and refused) and leaves A signed in.
+    const bCookieBefore = (await cookiesOf(context, B.url)).find((cookie) => cookie.name === "refreshToken")?.value ?? ""
+    const logout = page.waitForResponse((res) => res.url() === `${B.url}/api/auth/logout` && res.request().method() === "POST", { timeout: 30_000 })
     await page.getByRole("button", { name: new RegExp(B.email.replace(/[.+]/g, "\\$&")) }).first().click()
     await page.getByRole("menuitem", { name: "Log out" }).click()
+    expect((await logout).ok(), "POST /api/auth/logout at B").toBe(true)
     await page.waitForURL(/\/login/, { timeout: 30_000 })
+    expect((await cookiesOf(context, B.url)).some((cookie) => cookie.name === "refreshToken"), "B's refresh cookie after sign-out").toBe(false)
+    const replay = await request.newContext({ baseURL: B.url, ...API_OPTIONS, extraHTTPHeaders: { Cookie: `refreshToken=${bCookieBefore}` } })
+    try {
+      expect((await replay.post("/api/auth/refresh")).status(), "B's old refresh cookie after sign-out").toBe(401)
+    } finally {
+      await replay.dispose()
+    }
     await signedInAs(A, B)
   } finally {
     await context.close()

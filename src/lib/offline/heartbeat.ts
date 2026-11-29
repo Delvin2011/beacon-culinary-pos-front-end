@@ -61,7 +61,6 @@ export async function sendStatusReport(report: StatusReport): Promise<StatusResu
   try {
     const res = await apiFetch("/pos/offline/status", {
       method: "POST",
-      credentials: "include",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(report),

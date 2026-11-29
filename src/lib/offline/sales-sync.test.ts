@@ -132,7 +132,8 @@ describe("sendBatch", () => {
     expect(await sendBatch(batch)).toEqual({ kind: "ok", results: [], serverTimeUtc: CLOCK })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe(`${API}/pos/offline/sales`)
-    expect(init).toMatchObject({ method: "POST", credentials: "include" })
+    expect(init).toMatchObject({ method: "POST" })
+    expect(init?.credentials).toBeUndefined()
     expect(new Headers(init?.headers).has("Authorization")).toBe(false)
     expect(JSON.parse(String(init?.body))).toEqual(batch.body)
   })

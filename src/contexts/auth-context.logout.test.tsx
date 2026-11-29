@@ -37,7 +37,7 @@ afterEach(() => {
 })
 
 describe("sign-out (POST /auth/logout)", () => {
-  it("clears the session first, then sends one POST /auth/logout with credentials and the access token (O2)", async () => {
+  it("clears the session first, then sends one POST /auth/logout with the access token (O2)", async () => {
     const auth = renderSignedIn()
     let storedWhenCalled: string | null = "not called"
     fetchMock.mockImplementation(async () => {
@@ -51,7 +51,8 @@ describe("sign-out (POST /auth/logout)", () => {
     const [url, init] = logoutCalls()[0]
     expect(String(url)).toBe("/api/auth/logout")
     // keepalive: the sign-out reaches the server even if the page closes straight after (same origin, no preflight).
-    expect(init).toMatchObject({ method: "POST", credentials: "include", keepalive: true })
+    expect(init).toMatchObject({ method: "POST", keepalive: true })
+    expect(init?.credentials).toBeUndefined()
     expect(init?.body).toBeUndefined()
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer a.b.c")
     expect(storedWhenCalled).toBeNull()

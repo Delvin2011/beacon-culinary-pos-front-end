@@ -118,7 +118,6 @@ export async function sendBatch(batch: SalesBatch): Promise<BatchOutcome> {
   try {
     res = await apiFetch("/pos/offline/sales", {
       method: "POST",
-      credentials: "include",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(batch.body),

@@ -17,7 +17,7 @@ const SUSPENDED = () => json(503, { error: "Suspended.", code: "CUSTOMER_SUSPEND
 // authFetch as the auth context makes it: apiFetch, so a suspension is seen and later calls are refused.
 let server: () => Response
 const fetchMock = vi.fn<typeof fetch>()
-const authFetch: UsePendingSaleOptions["authFetch"] = (path, init) => apiFetch(path, { ...init, credentials: "include" })
+const authFetch: UsePendingSaleOptions["authFetch"] = (path, init) => apiFetch(path, init)
 const onCompleted = vi.fn()
 
 const ordersCalls = () => fetchMock.mock.calls.filter(([url]) => String(url) === "/api/orders")

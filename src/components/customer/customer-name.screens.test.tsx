@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
 }))
 
 const auth = {
-  authFetch: (path: string, init?: RequestInit) => apiFetch(path, { ...init, credentials: "include" }),
+  authFetch: (path: string, init?: RequestInit) => apiFetch(path, init),
   isAuthenticated: true,
   isLoading: false,
   user: { email: "admin@x.co", name: "Admin", role: "ADMIN" },

@@ -102,9 +102,9 @@ export const DEFAULT_WARN_OFFLINE_HOURS = 5
 
 const positiveOr = (value: unknown, fallback: number) => (typeof value === "number" && value > 0 ? value : fallback)
 
-// Public: credentials send the deviceToken cookie. Throws on no answer or a non-2xx.
+// Public: the browser sends the deviceToken cookie. Throws on no answer or a non-2xx.
 export async function fetchTillStatus(): Promise<TillStatus> {
-  const res = await apiFetch("/pos/till-status", { credentials: "include", cache: "no-store" })
+  const res = await apiFetch("/pos/till-status", { cache: "no-store" })
   if (!res.ok) throw new Error(`till-status ${res.status}`)
   const body = (await res.json()) as Partial<TillStatus>
   return {

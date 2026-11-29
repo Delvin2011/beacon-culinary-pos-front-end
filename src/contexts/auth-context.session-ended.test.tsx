@@ -136,7 +136,8 @@ describe("Lock till", () => {
     expect(ending).toHaveBeenCalledWith("LOCK")
     const [url, init] = callsTo("/pos/lock")[0]
     expect(String(url)).toBe("/api/pos/lock")
-    expect(init).toMatchObject({ method: "POST", credentials: "include" })
+    expect(init).toMatchObject({ method: "POST" })
+    expect(init?.credentials).toBeUndefined()
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer a.b.c")
     expect(auth().isAuthenticated).toBe(false)
     expect(callsTo("/auth/logout")).toHaveLength(0)

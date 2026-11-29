@@ -104,7 +104,7 @@ export default function PosLoginPage() {
     }
   }, [isAuthenticated, authLoading, router]);
 
-  // Fetch cashier list (no sign-in needed). Credentials send the till's deviceToken cookie: in `required`
+  // Fetch cashier list (no sign-in needed). The browser sends the till's deviceToken cookie: in `required`
   // mode the backend refuses this list from an unregistered browser.
   const loadCashiers = useCallback(() => {
     setCashiersLoading(true);
@@ -112,7 +112,7 @@ export default function PosLoginPage() {
     setTillNotRegistered(false);
     setCashiersUnreachable(false);
 
-    apiFetch("/users/cashiers", { credentials: "include" })
+    apiFetch("/users/cashiers")
       .then(async (res) => {
         if (res.status === 403 && (await errorCode(res)) === DeviceErrorCode.NOT_REGISTERED) {
           setCashiers([]);
