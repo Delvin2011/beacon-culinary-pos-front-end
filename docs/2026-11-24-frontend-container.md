@@ -100,8 +100,8 @@ From the frontend repository, in PowerShell.
 **1. Build and run on its own.**
 
 ```powershell
-docker build -t beacon-frontend:check .        # the log ends with "check:build: no backend address in the build"
-docker run -d --name fe-check -p 127.0.0.1:3000:3000 beacon-frontend:check
+docker build -t pos-frontend:check .        # the log ends with "check:build: no backend address in the build"
+docker run -d --name fe-check -p 127.0.0.1:3000:3000 pos-frontend:check
 ```
 
 **2. Check it.**
@@ -119,7 +119,7 @@ docker rm -f fe-check
 **3. No address in the image.** The client code calls `/api` and names no backend:
 
 ```powershell
-docker run --rm beacon-frontend:check sh -c "grep -rl 'localhost:8080' /app/.next /app/public | wc -l"   # 0
+docker run --rm pos-frontend:check sh -c "grep -rl 'localhost:8080' /app/.next /app/public | wc -l"   # 0
 ```
 
 **4. On the stack.** In the backend repository (`FRONTEND_REPO` pointing at this repository, `FRONTEND_MODE`

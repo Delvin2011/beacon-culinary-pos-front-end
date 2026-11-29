@@ -1,8 +1,8 @@
 # T1-L0-FE: the frontend container, as the local stack builds it (backend repository, docs/2026-11-23-local-stack.md,
 # section 3) and as Container Apps will run it later. Next's standalone server on port 3000, all interfaces.
 #
-#   docker build -t beacon-frontend .
-#   docker run --rm -p 3000:3000 beacon-frontend
+#   docker build -t pos-frontend .
+#   docker run --rm -p 3000:3000 pos-frontend
 #
 # One image for every customer address (T1-0d): the app calls /api on the page's own address, so no address is built
 # in. npm run check:build stops the build if one ever is.
