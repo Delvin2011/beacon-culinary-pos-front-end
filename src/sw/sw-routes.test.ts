@@ -108,6 +108,20 @@ describe("routing", () => {
     expect(isNeverHandled("/apiary")).toBe(false)
     expect(isNeverHandled("/api-docs")).toBe(false)
   })
+
+  // T3-1: the vendor portal has no offline support.
+  it.each([
+    ["the portal", `${ORIGIN}/portal`, {}],
+    ["the portal's sign-in page", `${ORIGIN}/portal/sign-in`, {}],
+    ["the portal's route data", `${ORIGIN}/portal?_rsc=x`, { isNavigate: false, isRsc: true }],
+  ])("never handles %s", (_, url, extra) => {
+    expect(classify(url, extra)).toBe("pass")
+  })
+
+  it("names the portal as never handled, and nothing that merely starts with the letters", () => {
+    expect(isNeverHandled("/portal/not-authorised")).toBe(true)
+    expect(isNeverHandled("/portals")).toBe(false)
+  })
 })
 
 // ---- The generated worker in a fake scope ----
