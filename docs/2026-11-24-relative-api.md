@@ -178,3 +178,54 @@ T1-0d:
 | C4 | This section and the notes it updates | `docs/2026-11-24-relative-api.md`, `docs/2026-11-24-frontend-container.md` |
 
 **Removed in the clean-up slice (`feature/cleanup-frontend`):** `credentials: "include"` (the stack spec proves refresh and sign-out without it), the last old names (offline database `pos-offline`, storage keys `pos.*`, package `pos-frontend`) and these docs' notes on the separate API address and the per-customer stack.
+
+## 14. The vendor portal's address (T3-1)
+
+The OptimumSCS operators' portal is a separate route group in this same app and build, shown only at its own address:
+`https://admin.pos.localhost` on the local stack, later `https://admin.pos.optimumscs.com`. Sign-in, sessions, CSRF and
+who is an operator are the backend's (its `docs/2026-11-30-operator-sign-in.md`); the frontend only decides what is
+shown where. The portal has no customer branding, no offline support and no service worker.
+
+**Which address is the portal's.** The Host header's first label is `admin` (`src/lib/portal.ts`). The backend
+reserves `admin` (with `api`, `www`, `portal` and `platform`) as a customer name, so no customer can have that address.
+`src/middleware.ts` decides, before any page renders:
+
+| Address | Served | A plain 404 |
+|---|---|---|
+| The portal's (`admin.…`) | `/portal`, `/portal/sign-in`, `/portal/not-authorised`; `/` redirects to `/portal`; the built files (`/_next/…`) and `/icon.svg`; `/api/*` (only under `npm run dev`: Caddy and Front Door send it to the backend first) | Everything else: every customer screen, `/sw.js` |
+| A customer's | Everything as before | `/portal` and below |
+
+The `/` redirect names the Host header and `X-Forwarded-Proto`: the standalone server's own request URL names
+`localhost`, not the address the browser used. **Front Door must forward the original Host header** (and set
+`X-Forwarded-Proto`), as Caddy does; otherwise the portal's address would show the customer app (T1-0b).
+
+**The pages** (`src/app/portal/`, layout title "OptimumSCS portal", not indexed):
+
+| Page | What it does |
+|---|---|
+| `/portal` | `GET /api/portal/me`: a header with the operator's name and email and **Sign out**. 401: to `/portal/sign-in`; 403: to `/portal/not-authorised`; no answer or another status: "Can't reach the portal" with Retry |
+| `/portal/sign-in` | **Sign in with Microsoft**, a link to `/api/portal/oauth2/authorization/entra`. Where sign-out returns. An operator still signed in goes on to `/portal` |
+| `/portal/not-authorised` | Where the backend sends a refused or failed sign-in. **Sign in with another account** adds `?fresh=true` (Microsoft asks for the account again). Calls nothing |
+
+**The flow.** Sign in with Microsoft → Microsoft → the backend's callback → `/` → `/portal`. Refused (no Operator
+role) or failed → `/portal/not-authorised`. **Sign out** is a form POST to `/api/portal/logout` with a hidden `_csrf`
+field (a fetch can't follow the backend's redirect to Microsoft's sign-out); the backend ends the session, Microsoft
+signs out and returns to `/portal/sign-in`.
+
+**Calls and cookies.** The portal calls the API through `apiFetch` like every screen. For `/portal/*` paths it skips
+the customer's status (no suspension check, nothing noted, no `/health` confirmation), and every write (not GET, HEAD,
+OPTIONS) carries the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN`. `readXsrfToken()` gives the form its `_csrf`;
+`portalApiAddress()` (`/portal` paths only) gives the sign-in link and the form's action, so `apiUrl` stays in
+`api-fetch.ts`. The backend's cookies: `POS_PORTAL`, the session (HttpOnly, `Path=/api/portal`), and `XSRF-TOKEN`
+(readable by the pages, `Path=/`, set by `GET /api/portal/me`). The token is a credential: never logged or printed.
+
+**Tests.** `src/middleware.test.ts` (both addresses, the redirect behind a gateway), `src/components/providers.portal.test.tsx`
+(no branding, title kept), `src/lib/api-fetch.test.ts` (CSRF on writes, no customer status), `src/app/portal/portal.test.tsx`
+(the pages), `src/sw/sw-routes.test.ts` (`/portal` never handled). e2e: `e2e/portal.spec.ts` (sign-in, the name,
+sign-out with `_csrf`, not authorised, no customer calls or service worker, each address's pages a 404 at the other;
+`admin.pos.localhost:3200` mapped to this machine), and the stack spec's portal test
+(`docs/2026-11-25-customer-responses.md`, section 8).
+
+**On the local stack.** The portal is off unless `PORTAL_ENABLED=true` (with the Entra settings) in the backend's
+`stack.env`; the backend's operator sign-in doc has the setup. Then sign in at `https://admin.pos.localhost` with an
+account that has the Operator role: the header shows its name. Signing in needs a person at Microsoft, so no test does it.

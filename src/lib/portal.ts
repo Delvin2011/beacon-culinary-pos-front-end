@@ -8,7 +8,7 @@ export const PORTAL_HOST_LABEL = "admin"
 /** The portal's name, in its tab and on its pages. */
 export const PORTAL_NAME = "OptimumSCS portal"
 
-// The portal's pages (the backend's redirects name the last two: docs/2026-11-24-relative-api.md, section on the portal).
+// The portal's pages (the backend's redirects name the last two: docs/2026-11-24-relative-api.md, section 14).
 export const PORTAL_HOME = "/portal"
 export const PORTAL_SIGN_IN = "/portal/sign-in"
 export const PORTAL_NOT_AUTHORISED = "/portal/not-authorised"
