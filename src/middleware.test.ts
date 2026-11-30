@@ -23,10 +23,16 @@ describe("the portal's address", () => {
     expect(isPortalHost(null)).toBe(false)
   })
 
-  it("sends / to /portal", () => {
-    const response = at("admin.pos.localhost", "/")
+  it("sends / to /portal on the address the browser used, not the server's own", () => {
+    const behindGateway = new NextRequest("http://localhost:3000/", {
+      headers: { host: "admin.pos.localhost", "x-forwarded-proto": "https" },
+    })
+    const response = middleware(behindGateway)
     expect(response.status).toBe(307)
-    expect(new URL(response.headers.get("location")!).pathname).toBe("/portal")
+    expect(response.headers.get("location")).toBe("https://admin.pos.localhost/portal")
+
+    const direct = middleware(new NextRequest("http://localhost:3200/", { headers: { host: "admin.pos.localhost:3200" } }))
+    expect(direct.headers.get("location")).toBe("http://admin.pos.localhost:3200/portal")
   })
 
   it.each(["/portal", "/portal/sign-in", "/portal/not-authorised", "/_next/static/chunks/main.js", "/icon.svg", "/api/portal/me"])(

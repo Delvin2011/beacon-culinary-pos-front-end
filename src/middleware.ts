@@ -11,6 +11,13 @@ import { isPortalHost, isPortalPath } from "@/lib/portal"
 
 const PORTAL_ALSO_SERVES = ["/_next/", `${API_PREFIX}/`]
 
+// A path on the address the browser used. The standalone server's request URL names its own host (localhost), not
+// that address, and Next needs an absolute redirect: so the Host header, and the scheme the gateway saw.
+function onAddressUsed(request: NextRequest, path: string): URL {
+  const scheme = request.headers.get("x-forwarded-proto")?.split(",")[0].trim() || request.nextUrl.protocol.replace(":", "")
+  return new URL(path, `${scheme}://${request.headers.get("host")}`)
+}
+
 function notFound() {
   return new NextResponse(null, { status: 404 })
 }
@@ -20,11 +27,7 @@ export function middleware(request: NextRequest) {
   if (!isPortalHost(request.headers.get("host"))) {
     return isPortalPath(pathname) ? notFound() : NextResponse.next()
   }
-  if (pathname === "/") {
-    const portal = request.nextUrl.clone()
-    portal.pathname = "/portal"
-    return NextResponse.redirect(portal)
-  }
+  if (pathname === "/") return NextResponse.redirect(onAddressUsed(request, "/portal"))
   if (isPortalPath(pathname) || pathname === "/icon.svg" || PORTAL_ALSO_SERVES.some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.next()
   }

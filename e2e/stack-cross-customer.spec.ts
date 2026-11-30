@@ -585,3 +585,60 @@ test("an offline sale at A syncs into A only", async ({ browser }) => {
     await context.close() // the shift and the till: cleanUpE2e after each test
   }
 })
+
+// T3-1: the vendor portal at admin.<the stack's domain>, signed out (a sign-in needs a person at Microsoft). The
+// portal is on only with PORTAL_ENABLED=true in stack.env; off, its address must still show nothing of a customer. So
+// no skip (check-all fails a skipped test): what is checked follows what the portal's API answers (401 on, 404 off).
+test("the portal's address shows only the portal, signed out; the customers' addresses show none of it", async ({ browser }) => {
+  const portalUrl = A.url.replace(/^https:\/\/[a-z0-9-]+\./, "https://admin.")
+  const portalApi = await request.newContext({ baseURL: portalUrl, ...API_OPTIONS })
+  const context = await newContext(browser, portalUrl)
+  try {
+    const page = await context.newPage()
+    const me = await portalApi.get("/api/portal/me", { maxRedirects: 0 })
+    const portalOn = me.status() === 401
+    if (!portalOn) {
+      expect(me.status(), "the portal's API, off").toBe(404)
+      test.info().annotations.push({ type: "portal", description: "off in the stack (PORTAL_ENABLED): the signed-out checks were not run" })
+    }
+
+    // A customer's address: no portal page; while the portal is on, its API there is an empty 404.
+    for (const customer of [A, B]) {
+      for (const path of ["/portal", "/portal/sign-in", "/portal/not-authorised"]) {
+        expect((await page.goto(`${customer.url}${path}`))?.status(), `${path} at ${customer.label}`).toBe(404)
+      }
+      if (portalOn) {
+        const there = await request.newContext({ baseURL: customer.url, ...API_OPTIONS })
+        const res = await there.get("/api/portal/me", { maxRedirects: 0 })
+        expect(res.status(), `/api/portal/me at ${customer.label}`).toBe(404)
+        expect(await res.text(), `/api/portal/me at ${customer.label} is empty`).toBe("")
+        await there.dispose()
+      }
+    }
+
+    // The portal's address: no customer screen, no service worker, and no customer API.
+    for (const path of ["/pos/login", "/login", "/board", "/invite", "/sw.js"]) {
+      expect((await page.goto(`${portalUrl}${path}`))?.status(), `${path} at the portal's address`).toBe(404)
+    }
+    const health = await portalApi.get("/api/health", { maxRedirects: 0 })
+    expect(health.status(), "/api/health at the portal's address").toBe(404)
+    expect(await health.text(), "/api/health at the portal's address is empty").toBe("")
+    if (!portalOn) return
+
+    // Signed out: / leads to the sign-in page, whose link goes to Microsoft; a write without the CSRF token is refused.
+    await page.goto(`${portalUrl}/`)
+    await page.waitForURL(`${portalUrl}/portal/sign-in`)
+    await expect(page).toHaveTitle("OptimumSCS portal")
+    await expect(page.getByRole("link", { name: "Sign in with Microsoft" })).toBeVisible()
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), "service workers at the portal").toBe(0)
+    const signIn = await portalApi.get("/api/portal/oauth2/authorization/entra", { maxRedirects: 0 })
+    expect(signIn.status(), "the sign-in redirects").toBe(302)
+    // The address carries the app registration's IDs: compared here, never printed.
+    expect(new URL(signIn.headers()["location"] ?? "", portalUrl).host === "login.microsoftonline.com", "the sign-in goes to Microsoft").toBe(true)
+    const logout = await portalApi.post("/api/portal/logout", { maxRedirects: 0 })
+    expect([401, 403], "sign-out without the CSRF token or a session is refused").toContain(logout.status())
+  } finally {
+    await context.close()
+    await portalApi.dispose()
+  }
+})
