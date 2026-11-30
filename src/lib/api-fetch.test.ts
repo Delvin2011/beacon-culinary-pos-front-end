@@ -1,7 +1,7 @@
 // T1-3: every API call goes through apiFetch, which reads what each response says about the customer, sends nothing
 // while the customer is suspended, and confirms an empty 404 with /health before calling the address unknown.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { apiFetch, CustomerSuspendedError, resetApiFetch } from "@/lib/api-fetch"
+import { apiFetch, CustomerSuspendedError, portalApiAddress, readXsrfToken, resetApiFetch } from "@/lib/api-fetch"
 import { getCustomerStatus, noteCustomerAnswer, resetCustomerStatus } from "@/lib/customer-status"
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -107,5 +107,82 @@ describe("an empty 404", () => {
     await apiFetch("/orders/55")
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(paths()).toEqual(["/api/orders/55"])
+  })
+})
+
+// T3-1: the vendor portal's API belongs to no customer; its writes carry the CSRF token from the XSRF-TOKEN cookie.
+describe("the portal's API", () => {
+  const TOKEN = "4f1c-token/with=signs"
+  const headersOf = (call = 0) => new Headers(fetchMock.mock.calls[call][1]?.headers)
+  const expire = (name: string) => {
+    document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
+  }
+
+  beforeEach(() => {
+    document.cookie = "other=1; path=/"
+    document.cookie = `XSRF-TOKEN=${encodeURIComponent(TOKEN)}; path=/`
+  })
+
+  afterEach(() => {
+    expire("XSRF-TOKEN")
+    expire("other")
+  })
+
+  it("reads the token from its cookie, decoded, among others", () => {
+    expect(readXsrfToken()).toBe(TOKEN)
+  })
+
+  it("sends the token as X-XSRF-TOKEN on a write, keeping the caller's headers", async () => {
+    fetchMock.mockResolvedValue(json(200, {}))
+    await apiFetch("/portal/something", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+    expect(paths()).toEqual(["/api/portal/something"])
+    expect(headersOf().get("X-XSRF-TOKEN")).toBe(TOKEN)
+    expect(headersOf().get("Content-Type")).toBe("application/json")
+  })
+
+  it.each(["PUT", "PATCH", "delete"])("sends it on %s too", async (method) => {
+    fetchMock.mockResolvedValue(json(200, {}))
+    await apiFetch("/portal/something", { method })
+    expect(headersOf().get("X-XSRF-TOKEN")).toBe(TOKEN)
+  })
+
+  it("sends no token on a read", async () => {
+    fetchMock.mockResolvedValue(json(200, { name: "Operator", email: "op@example.com" }))
+    await apiFetch("/portal/me", { cache: "no-store" })
+    expect(headersOf().has("X-XSRF-TOKEN")).toBe(false)
+  })
+
+  it("sends a write without the header when there is no cookie yet (the backend refuses it)", async () => {
+    expire("XSRF-TOKEN")
+    fetchMock.mockResolvedValue(new Response(null, { status: 403 }))
+    expect((await apiFetch("/portal/something", { method: "POST" })).status).toBe(403)
+    expect(headersOf().has("X-XSRF-TOKEN")).toBe(false)
+  })
+
+  it("skips the customer's status: sent while suspended, a 2xx ends nothing, an empty 404 is not checked", async () => {
+    await noteCustomerAnswer(json(503, { error: "Suspended.", code: "CUSTOMER_SUSPENDED" }))
+    fetchMock.mockResolvedValueOnce(json(200, { name: "Operator", email: "op@example.com" }))
+    expect((await apiFetch("/portal/me")).status).toBe(200)
+    expect(getCustomerStatus().suspended).toBe(true)
+
+    resetCustomerStatus()
+    fetchMock.mockResolvedValueOnce(empty404())
+    expect((await apiFetch("/portal/me")).status).toBe(404)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(getCustomerStatus().unknownAddress).toBe(false)
+    expect(paths()).toEqual(["/api/portal/me", "/api/portal/me"])
+  })
+
+  it("keeps a customer write free of the header", async () => {
+    fetchMock.mockResolvedValue(json(200, {}))
+    await apiFetch("/orders", { method: "POST", body: "{}" })
+    expect(headersOf().has("X-XSRF-TOKEN")).toBe(false)
+  })
+
+  it("names portal addresses for links and forms, and nothing else", () => {
+    expect(portalApiAddress("/portal/oauth2/authorization/entra")).toBe("/api/portal/oauth2/authorization/entra")
+    expect(portalApiAddress("/portal/logout")).toBe("/api/portal/logout")
+    expect(() => portalApiAddress("/portals")).toThrow()
+    expect(() => portalApiAddress("/auth/login")).toThrow()
   })
 })

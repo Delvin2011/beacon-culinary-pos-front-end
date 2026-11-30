@@ -50,14 +50,46 @@ export function resetApiFetch(): void {
   lastConfirmAt = -Infinity
 }
 
+// T3-1: the vendor portal's API (/portal/*, docs/2026-11-24-relative-api.md). It belongs to no customer, so its calls
+// skip the customer's status (no suspension check; a response says nothing about a customer). Every write carries the
+// XSRF-TOKEN cookie's value as X-XSRF-TOKEN: the backend's CSRF check (the cookie is readable on every path).
+const isPortalPath = (path: string) => /^\/portal(?=$|[/?])/.test(path)
+const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"]
+export const XSRF_COOKIE = "XSRF-TOKEN"
+export const XSRF_HEADER = "X-XSRF-TOKEN"
+
+/** The XSRF-TOKEN cookie's value, for a portal write (a header, or the sign-out form's _csrf field). */
+export function readXsrfToken(): string | null {
+  for (const part of document.cookie.split(";")) {
+    const [name, ...value] = part.trim().split("=")
+    if (name === XSRF_COOKIE) return decodeURIComponent(value.join("="))
+  }
+  return null
+}
+
+/** A portal API address for the browser itself, not a fetch: the sign-in link and the sign-out form's action. */
+export function portalApiAddress(path: string): string {
+  if (!isPortalPath(path)) throw new Error(`portalApiAddress: "${path}" is not a /portal path`)
+  return apiUrl(path)
+}
+
+function send(url: string, init: RequestInit, timeoutMs: number | null | undefined): Promise<Response> {
+  return timeoutMs === null ? fetch(url, init) : fetchWithTimeout(url, init, timeoutMs ?? timeoutFor(url, init.method))
+}
+
+function portalFetch(path: string, init: RequestInit, timeoutMs: number | null | undefined): Promise<Response> {
+  if (SAFE_METHODS.includes((init.method ?? "GET").toUpperCase())) return send(apiUrl(path), init, timeoutMs)
+  const headers = new Headers(init.headers)
+  const token = readXsrfToken()
+  if (token) headers.set(XSRF_HEADER, token)
+  return send(apiUrl(path), { ...init, headers }, timeoutMs)
+}
+
 export async function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
   const { timeoutMs, whileSuspended, ...requestInit } = init
+  if (isPortalPath(path)) return portalFetch(path, requestInit, timeoutMs)
   if (isCustomerSuspended() && !whileSuspended) throw new CustomerSuspendedError()
-  const url = apiUrl(path)
-  const res =
-    timeoutMs === null
-      ? await fetch(url, requestInit)
-      : await fetchWithTimeout(url, requestInit, timeoutMs ?? timeoutFor(url, requestInit.method))
+  const res = await send(apiUrl(path), requestInit, timeoutMs)
   const answer = await noteCustomerAnswer(res)
   if (answer === "empty-404") {
     if (isHealthPath(path)) markUnknownAddress()

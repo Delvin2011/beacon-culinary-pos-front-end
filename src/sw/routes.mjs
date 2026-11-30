@@ -13,9 +13,10 @@ export const POS_MANIFEST_KEYS = ["/layout", "/pos/layout", "/pos/page", "/pos/l
 export const NETWORK_TIMEOUT_MS = 4000
 
 // Never handled, whatever else changes: the invite page and the invite API (T0-6b: an invite token must never reach
-// a cache), and the whole API (T1-0d: /api/* is on this origin now, streams included). The worker never answers
+// a cache), the whole API (T1-0d: /api/* is on this origin now, streams included), and the vendor portal's pages
+// (T3-1: no offline support; the worker is never registered at the portal's address either). The worker never answers
 // those requests: the browser handles them as if there were no worker.
-export const NEVER_HANDLED = ["/invite", "/auth/invites", "/api"]
+export const NEVER_HANDLED = ["/invite", "/auth/invites", "/api", "/portal"]
 
 export function normalizePath(pathname) {
   return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname
