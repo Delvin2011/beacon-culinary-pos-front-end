@@ -239,6 +239,11 @@ export function customerAddressPreview(slug: string, where: { protocol: string; 
   return `${where.protocol}//${slug}.${rest.join(".")}`
 }
 
+/** A customer's address (the backend's host name) as a link, on the scheme and port the portal is reached by. */
+export function customerAddressUrl(address: string, where: { protocol: string; port: string }): string {
+  return `${where.protocol}//${address}${where.port ? `:${where.port}` : ""}`
+}
+
 // ---------- Times ----------
 
 /** The operator's own clock (the backend answers UTC instants), as the invite dialog's expiry. */

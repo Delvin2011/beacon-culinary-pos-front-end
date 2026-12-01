@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   checklistWords,
   customerAddressPreview,
+  customerAddressUrl,
   customerApi,
   formatPortalTime,
   refusalField,
@@ -80,6 +81,11 @@ describe("the address preview", () => {
     expect(customerAddressPreview("acme", { protocol: "https:", host: "admin.pos.localhost" })).toBe("https://acme.pos.localhost")
     expect(customerAddressPreview("acme", { protocol: "https:", host: "admin.pos.optimumscs.com" })).toBe("https://acme.pos.optimumscs.com")
     expect(customerAddressPreview("acme", { protocol: "http:", host: "admin.pos.localhost:3200" })).toBe("http://acme.pos.localhost:3200")
+  })
+
+  it("a created customer's address links on the portal's scheme and port", () => {
+    expect(customerAddressUrl("acme.pos.localhost", { protocol: "https:", port: "" })).toBe("https://acme.pos.localhost")
+    expect(customerAddressUrl("acme.pos.localhost", { protocol: "http:", port: "3200" })).toBe("http://acme.pos.localhost:3200")
   })
 
   it("none away from a portal address", () => {
