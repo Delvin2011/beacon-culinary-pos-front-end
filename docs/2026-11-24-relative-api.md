@@ -187,12 +187,12 @@ who is an operator are the backend's (its `docs/2026-11-30-operator-sign-in.md`)
 shown where. The portal has no customer branding, no offline support and no service worker.
 
 **Which address is the portal's.** The Host header's first label is `admin` (`src/lib/portal.ts`). The backend
-reserves `admin` (with `api`, `www`, `portal` and `platform`) as a customer name, so no customer can have that address.
+reserves `admin` (among its reserved names) as a customer name, so no customer can have that address.
 `src/middleware.ts` decides, before any page renders:
 
 | Address | Served | A plain 404 |
 |---|---|---|
-| The portal's (`admin.…`) | `/portal`, `/portal/sign-in`, `/portal/not-authorised`; `/` redirects to `/portal`; the built files (`/_next/…`) and `/icon.svg`; `/api/*` (only under `npm run dev`: Caddy and Front Door send it to the backend first) | Everything else: every customer screen, `/sw.js` |
+| The portal's (`admin.…`) | `/portal` and below (T3-3: `/portal/customers/…`, `/portal/audit`), `/portal/sign-in`, `/portal/not-authorised`; `/` redirects to `/portal`; the built files (`/_next/…`) and `/icon.svg`; `/api/*` (only under `npm run dev`: Caddy and Front Door send it to the backend first) | Everything else: every customer screen, `/sw.js` |
 | A customer's | Everything as before | `/portal` and below |
 
 The `/` redirect names the Host header and `X-Forwarded-Proto`: the standalone server's own request URL names
@@ -203,7 +203,7 @@ The `/` redirect names the Host header and `X-Forwarded-Proto`: the standalone s
 
 | Page | What it does |
 |---|---|
-| `/portal` | `GET /api/portal/me`: a header with the operator's name and email and **Sign out**. 401: to `/portal/sign-in`; 403: to `/portal/not-authorised`; no answer or another status: "Can't reach the portal" with Retry |
+| `/portal` | `GET /api/portal/me`: a header with the operator's name and email and **Sign out**. 401: to `/portal/sign-in`; 403: to `/portal/not-authorised`; no answer or another status: "Can't reach the portal" with Retry. T3-3: this header is the frame of every operator page (`src/components/portal/portal-shell.tsx`), and `/portal` is the customer list |
 | `/portal/sign-in` | **Sign in with Microsoft**, a link to `/api/portal/oauth2/authorization/entra`. Where sign-out returns. An operator still signed in goes on to `/portal` |
 | `/portal/not-authorised` | Where the backend sends a refused or failed sign-in. **Sign in with another account** adds `?fresh=true` (Microsoft asks for the account again). Calls nothing |
 
@@ -229,3 +229,7 @@ sign-out with `_csrf`, not authorised, no customer calls or service worker, each
 **On the local stack.** The portal is off unless `PORTAL_ENABLED=true` (with the Entra settings) in the backend's
 `stack.env`; the backend's operator sign-in doc has the setup. Then sign in at `https://admin.pos.localhost` with an
 account that has the Operator role: the header shows its name. Signing in needs a person at Microsoft, so no test does it.
+
+**The screens (T3-3).** Customers, a new customer, each customer's page with its actions (retry, suspend, reactivate,
+database update, the first admin's link, archive) and the audit log: `docs/2026-12-01-portal-screens.md`, with the
+refusal codes in words, the polling, the link's handling and the owner's check on the local stack.
