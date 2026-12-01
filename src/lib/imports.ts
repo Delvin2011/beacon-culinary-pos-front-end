@@ -1,7 +1,7 @@
 // T3-4: importing a customer's data from CSV files in the back office (the backend's docs/2026-12-01-csv-import.md).
 // The backend reads the file and applies every rule; the page only sends the file and shows the answer. Admins only.
 
-type AuthFetch = (path: string, init?: RequestInit & { timeoutMs?: number | null }) => Promise<Response>
+type AuthFetch = (path: string, init?: RequestInit & { timeoutMs?: number }) => Promise<Response>
 
 export type ImportType = "locations" | "meal-periods" | "stock-items" | "menu-items" | "recipes" | "staff"
 
