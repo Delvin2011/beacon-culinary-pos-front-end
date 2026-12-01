@@ -599,19 +599,22 @@ test("the portal's address shows only the portal, signed out; the customers' add
     const portalOn = me.status() === 401
     if (!portalOn) {
       expect(me.status(), "the portal's API, off").toBe(404)
+      expect((await portalApi.get("/api/portal/customers", { maxRedirects: 0 })).status(), "the customer management API, off").toBe(404)
       test.info().annotations.push({ type: "portal", description: "off in the stack (PORTAL_ENABLED): the signed-out checks were not run" })
     }
 
     // A customer's address: no portal page; while the portal is on, its API there is an empty 404.
     for (const customer of [A, B]) {
-      for (const path of ["/portal", "/portal/sign-in", "/portal/not-authorised"]) {
+      for (const path of ["/portal", "/portal/sign-in", "/portal/not-authorised", "/portal/customers/new", "/portal/customers/demo", "/portal/audit"]) {
         expect((await page.goto(`${customer.url}${path}`))?.status(), `${path} at ${customer.label}`).toBe(404)
       }
       if (portalOn) {
         const there = await request.newContext({ baseURL: customer.url, ...API_OPTIONS })
-        const res = await there.get("/api/portal/me", { maxRedirects: 0 })
-        expect(res.status(), `/api/portal/me at ${customer.label}`).toBe(404)
-        expect(await res.text(), `/api/portal/me at ${customer.label} is empty`).toBe("")
+        for (const api of ["/api/portal/me", "/api/portal/customers"]) {
+          const res = await there.get(api, { maxRedirects: 0 })
+          expect(res.status(), `${api} at ${customer.label}`).toBe(404)
+          expect(await res.text(), `${api} at ${customer.label} is empty`).toBe("")
+        }
         await there.dispose()
       }
     }
@@ -637,6 +640,22 @@ test("the portal's address shows only the portal, signed out; the customers' add
     expect(new URL(signIn.headers()["location"] ?? "", portalUrl).host === "login.microsoftonline.com", "the sign-in goes to Microsoft").toBe(true)
     const logout = await portalApi.post("/api/portal/logout", { maxRedirects: 0 })
     expect([401, 403], "sign-out without the CSRF token or a session is refused").toContain(logout.status())
+
+    // T3-3: the operator's screens and their API, signed out. Each page goes to the sign-in page; the customer
+    // management API answers 401 to a read, and refuses a create without a session or the CSRF token (nothing made).
+    // Signed in (Entra, MFA) is a person's check: docs/2026-12-01-portal-screens.md, section 7.
+    for (const path of ["/portal/customers/new", "/portal/customers/demo", "/portal/audit"]) {
+      await page.goto(`${portalUrl}${path}`)
+      await page.waitForURL(`${portalUrl}/portal/sign-in`)
+    }
+    for (const api of ["/api/portal/customers", "/api/portal/customers/demo", "/api/portal/audit"]) {
+      expect((await portalApi.get(api, { maxRedirects: 0 })).status(), `${api} signed out`).toBe(401)
+    }
+    const create = await portalApi.post("/api/portal/customers", {
+      maxRedirects: 0,
+      data: { slug: "e2e-signed-out", name: "Never made", firstAdminName: "Nobody", firstAdminEmail: "nobody@e2e.test" },
+    })
+    expect([401, 403], "a create signed out and without the CSRF token is refused").toContain(create.status())
   } finally {
     await context.close()
     await portalApi.dispose()

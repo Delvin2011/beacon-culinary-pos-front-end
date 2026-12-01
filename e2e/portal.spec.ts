@@ -36,6 +36,10 @@ async function portalContext(browser: import("@playwright/test").Browser) {
         body: JSON.stringify(OPERATOR),
       })
     }
+    // T3-3: the home is the customer list (the screens themselves: e2e/portal-customers.spec.ts).
+    if (url.pathname === "/api/portal/customers" && request.method() === "GET") {
+      return backend.signedIn ? route.fulfill({ status: 200, contentType: "application/json", body: "[]" }) : route.fulfill({ status: 401, body: "" })
+    }
     if (url.pathname === "/api/portal/oauth2/authorization/entra") {
       if (url.searchParams.get("fresh") === "true") backend.freshSignIns += 1
       backend.signedIn = true
@@ -70,6 +74,7 @@ test("an operator signs in with Microsoft, sees their name, and signs out", asyn
   await page.waitForURL(`${PORTAL}/portal`)
   await expect(page.getByText(OPERATOR.name)).toBeVisible()
   await expect(page.getByText(OPERATOR.email)).toBeVisible()
+  await expect(page.getByText("No customers yet.")).toBeVisible()
   await expect(page).toHaveTitle("OptimumSCS portal")
 
   await page.getByRole("button", { name: "Sign out" }).click()
@@ -104,7 +109,7 @@ test("the portal's address serves no customer screen, and a customer's address n
 
   const customer = await browser.newContext({ baseURL: E2E_APP_URL })
   const customerPage = await customer.newPage()
-  for (const path of ["/portal", "/portal/sign-in", "/portal/not-authorised"]) {
+  for (const path of ["/portal", "/portal/sign-in", "/portal/not-authorised", "/portal/customers/new", "/portal/customers/demo", "/portal/audit"]) {
     expect((await customerPage.goto(path))?.status(), `${path} at a customer's address`).toBe(404)
   }
   await customer.close()
