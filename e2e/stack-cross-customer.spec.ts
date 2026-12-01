@@ -661,3 +661,35 @@ test("the portal's address shows only the portal, signed out; the customers' add
     await portalApi.dispose()
   }
 })
+
+// T3-4: the import API at each customer, as its admin. Every template is a CSV starting with Excel's byte order mark;
+// a check (validate) answers what an import would do and saves nothing, so a second check answers the same; a type
+// that isn't importable (tills) is 404. Nothing is imported here: an import's rows stay (imports never delete). The
+// page: e2e/import.spec.ts; importing real files is the owner's check (docs/2026-12-01-import-page.md).
+test("imports: each customer's templates, and a check that saves nothing", async () => {
+  const types = ["locations", "meal-periods", "stock-items", "menu-items", "recipes", "staff"]
+  const csv = (content: string) => ({ file: { name: "e2e-locations.csv", mimeType: "text/csv", buffer: Buffer.from(content) } })
+  const locations = csv(`NAME,KIND,SORT ORDER\ne2e-import-${RUN},SECONDARY,\n`)
+  type Answer = { applied: boolean; rows: number; summary: { create: number; update: number; unchanged: number; skipped: number }; errors: unknown[] }
+
+  for (const customer of [A, B]) {
+    for (const type of types) {
+      const res = await customer.api.get(`/api/admin/imports/${type}/template`)
+      expect(res.status(), `the ${type} template at ${customer.label}`).toBe(200)
+      expect(res.headers()["content-type"] ?? "", `the ${type} template at ${customer.label} is CSV`).toContain("text/csv")
+      expect((await res.body()).subarray(0, 3).toString("hex"), `the ${type} template's byte order mark`).toBe("efbbbf")
+    }
+
+    const check = async (): Promise<Answer> => {
+      const res = await customer.api.post("/api/admin/imports/locations/validate", { multipart: locations })
+      expect(res.status(), `a check at ${customer.label}`).toBe(200)
+      return (await res.json()) as Answer
+    }
+    const first = await check()
+    expect(first, `a check at ${customer.label}`).toMatchObject({ applied: false, rows: 1, summary: { create: 1, update: 0, unchanged: 0 }, errors: [] })
+    expect(await check(), `a check at ${customer.label} saved nothing`).toEqual(first)
+
+    const tills = await customer.api.post("/api/admin/imports/tills/validate", { multipart: csv("NAME\ne2e-till\n") })
+    expect(tills.status(), `tills at ${customer.label} aren't importable`).toBe(404)
+  }
+})
