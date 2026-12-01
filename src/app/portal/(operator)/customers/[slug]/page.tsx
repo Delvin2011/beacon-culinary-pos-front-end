@@ -7,14 +7,21 @@ import { Check, Circle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { type ActionProblem, type ActionSpec, ActionDialog } from "@/components/portal/action-dialog"
+import { FirstAdminLinkDialog } from "@/components/portal/first-admin-link-dialog"
 import { RefusalText } from "@/components/portal/refusal-text"
-import { usePortalCall } from "@/components/portal/use-portal-call"
-import { readApiError } from "@/lib/api-error"
+import { postJson, usePortalCall } from "@/components/portal/use-portal-call"
+import { detailString, readApiError } from "@/lib/api-error"
 import { PORTAL_HOME } from "@/lib/portal"
 import {
+  ARCHIVED,
+  type CustomerAction,
   type CustomerDetail,
+  type CustomerSummary,
+  type FirstAdminInvite,
   POLL_LIMIT_MS,
   POLL_MS,
+  SUSPENDED,
   checklistWords,
   customerAddressUrl,
   customerApi,
@@ -32,16 +39,93 @@ type View =
 
 const heading = "text-lg font-semibold leading-none tracking-tight"
 
+// ---------- Actions (each confirmed; the backend decides whether it is allowed) ----------
+
+const BUTTON: Record<CustomerAction, string> = {
+  retry: "Retry",
+  suspend: "Suspend",
+  reactivate: "Reactivate",
+  "update-database": "Run database update",
+  "first-admin-invite": "First admin's link",
+  archive: "Archive",
+}
+
+const DONE: Record<Exclude<CustomerAction, "first-admin-invite">, string> = {
+  retry: "Provisioning queued again.",
+  suspend: "Suspended.",
+  reactivate: "Reactivated.",
+  "update-database": "Database update queued for the provisioning worker.",
+  archive: "Archived.",
+}
+
+/** Which buttons show: none once archived; Retry after a failed provisioning; Suspend or Reactivate. */
+function actionsFor(detail: CustomerDetail): CustomerAction[] {
+  const { status } = detail.customer
+  if (status === ARCHIVED) return []
+  return [
+    ...(failedProvision(detail) ? (["retry"] as const) : []),
+    status === SUSPENDED ? "reactivate" : "suspend",
+    "update-database",
+    "first-admin-invite",
+    "archive",
+  ]
+}
+
+function actionSpec(action: CustomerAction, customer: CustomerSummary): ActionSpec {
+  switch (action) {
+    case "retry":
+      return { title: `Retry provisioning ${customer.name}?`, description: "Every stage runs again; the ones already done change nothing.", confirmLabel: "Retry" }
+    case "suspend":
+      return {
+        title: `Suspend ${customer.name}?`,
+        description: "Its staff and tills can't use the POS until it is reactivated. Its data is kept.",
+        confirmLabel: "Suspend",
+        reason: true,
+        destructive: true,
+      }
+    case "reactivate":
+      return { title: `Reactivate ${customer.name}?`, description: "Its staff and tills can use the POS again.", confirmLabel: "Reactivate" }
+    case "update-database":
+      return {
+        title: `Run a database update for ${customer.name}?`,
+        description: "The provisioning worker brings its database up to the app's schema version.",
+        confirmLabel: "Run update",
+      }
+    case "first-admin-invite":
+      return {
+        title: `Get the first admin's link for ${customer.name}?`,
+        description: "A new link replaces any earlier one, which stops working. It is shown once.",
+        confirmLabel: "Get the link",
+      }
+    case "archive":
+      return {
+        title: `Archive ${customer.name}?`,
+        description: "Its address stops working and its database connections are closed. Its data is kept. The portal can't undo this.",
+        confirmLabel: "Archive",
+        reason: true,
+        typeToConfirm: customer.slug,
+        destructive: true,
+      }
+  }
+}
+
+type Pending = { action: CustomerAction; busy: boolean; problem: ActionProblem | null }
+
 // T3-3: one customer (GET /portal/customers/{slug}): status, address, schema version, the onboarding checklist, the
 // provisioning requests and runs (newest first, as the backend sends them). While the worker provisions it
 // (PROVISIONING with an open request) this customer alone is asked again every POLL_MS, each time after the last
 // answer; it stops when the customer is ACTIVE (or any status but PROVISIONING), when its request has ended (FAILED),
-// when the operator leaves the page, or after POLL_LIMIT_MS (Refresh starts it again).
+// when the operator leaves the page, or after POLL_LIMIT_MS (Refresh starts it again). The actions: each confirmed in
+// one dialog, its refusal in words there; after one the page is read again (a retry starts the polling again). The
+// first admin's link is held in this page's state only while its dialog is open.
 export default function CustomerPage() {
   const call = usePortalCall()
   const { slug } = useParams<{ slug: string }>()
   const [view, setView] = useState<View>({ kind: "loading" })
   const [stalled, setStalled] = useState(false)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [invite, setInvite] = useState<FirstAdminInvite | null>(null)
+  const [done, setDone] = useState<string | null>(null)
   const [where, setWhere] = useState<{ protocol: string; port: string } | null>(null)
   const pollingSince = useRef<number | null>(null)
 
@@ -68,11 +152,14 @@ export default function CustomerPage() {
     [call, slug],
   )
 
-  const refresh = useCallback(() => {
-    pollingSince.current = null
-    setStalled(false)
-    void load(false)
-  }, [load])
+  const refresh = useCallback(
+    (quiet = false) => {
+      pollingSince.current = null
+      setStalled(false)
+      void load(quiet)
+    },
+    [load],
+  )
 
   useEffect(() => {
     setWhere({ protocol: window.location.protocol, port: window.location.port })
@@ -110,7 +197,7 @@ export default function CustomerPage() {
     return (
       <div className="flex items-center gap-4">
         <p className="text-sm">Can&apos;t load this customer right now.</p>
-        <Button size="sm" onClick={refresh}>
+        <Button size="sm" onClick={() => refresh()}>
           Retry
         </Button>
       </div>
@@ -119,6 +206,32 @@ export default function CustomerPage() {
   const { customer, checklist, requests, runs } = view.detail
   const open = customer.openRequest
   const failed = failedProvision(view.detail)
+
+  // One action, once confirmed. Never repeated by itself: a refusal (RECENT_SIGN_IN_REQUIRED included) stays in the
+  // dialog until the operator acts.
+  const confirmAction = async (reason: string) => {
+    if (!pending) return
+    const { action } = pending
+    setPending({ action, busy: true, problem: null })
+    try {
+      const res = await call(customerApi(slug, action), postJson(actionSpec(action, customer).reason ? { reason } : undefined))
+      if (!res) return setPending(null)
+      if (res.ok) {
+        setPending(null)
+        if (action === "first-admin-invite") {
+          setInvite((await res.json()) as FirstAdminInvite)
+          setDone(null)
+        } else {
+          setDone(DONE[action])
+        }
+        return refresh(true)
+      }
+      const error = await readApiError(res)
+      setPending({ action, busy: false, problem: { code: error.code, signInUrl: detailString(error.details, "signInUrl") } })
+    } catch {
+      setPending({ action, busy: false, problem: { unreachable: true } })
+    }
+  }
 
   return (
     <section className="space-y-6">
@@ -148,10 +261,33 @@ export default function CustomerPage() {
             </dd>
           </dl>
         </div>
-        <Button variant="outline" onClick={refresh}>
+        <Button variant="outline" onClick={() => refresh()}>
           Refresh
         </Button>
       </div>
+
+      {actionsFor(view.detail).length > 0 && (
+        <div role="group" className="flex flex-wrap gap-2" aria-label="Actions">
+          {actionsFor(view.detail).map((action) => (
+            <Button
+              key={action}
+              variant={action === "archive" || action === "suspend" ? "destructive" : "outline"}
+              size="sm"
+              onClick={() => {
+                setDone(null)
+                setPending({ action, busy: false, problem: null })
+              }}
+            >
+              {BUTTON[action]}
+            </Button>
+          ))}
+        </div>
+      )}
+      {done && (
+        <p aria-live="polite" className="text-sm">
+          {done} It is in the audit log.
+        </p>
+      )}
 
       {polling && open && (
         <p role="status" className="rounded-md border bg-background p-3 text-sm">
@@ -269,6 +405,18 @@ export default function CustomerPage() {
           )}
         </CardContent>
       </Card>
+
+      {pending && (
+        <ActionDialog
+          key={pending.action}
+          spec={actionSpec(pending.action, customer)}
+          busy={pending.busy}
+          problem={pending.problem}
+          onCancel={() => setPending(null)}
+          onConfirm={(reason) => void confirmAction(reason)}
+        />
+      )}
+      {invite && <FirstAdminLinkDialog invite={invite} customerName={customer.name} onClose={() => setInvite(null)} />}
     </section>
   )
 }
