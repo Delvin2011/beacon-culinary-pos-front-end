@@ -1,11 +1,16 @@
 // T3-3: the portal's customer helpers: paths, words for every refusal code, the slug's format, the address preview.
 import { describe, expect, it } from "vitest"
 import {
+  type CustomerDetail,
+  type CustomerSummary,
+  type RequestRow,
   checklistWords,
   customerAddressPreview,
   customerAddressUrl,
   customerApi,
+  failedProvision,
   formatPortalTime,
+  isBeingProvisioned,
   refusalField,
   refusalWords,
   slugFormatProblem,
@@ -91,6 +96,52 @@ describe("the address preview", () => {
   it("none away from a portal address", () => {
     expect(customerAddressPreview("acme", { protocol: "http:", host: "127.0.0.1:3200" })).toBeNull()
     expect(customerAddressPreview("acme", { protocol: "https:", host: "demo.pos.localhost" })).toBeNull()
+  })
+})
+
+describe("following provisioning", () => {
+  const customer = (status: string, open: boolean): CustomerSummary => ({
+    slug: "acme",
+    name: "Acme",
+    status,
+    address: "acme.pos.localhost",
+    schemaVersion: null,
+    appSchemaVersion: "1.0.130",
+    lastRun: null,
+    openRequest: open ? { id: 3, kind: "PROVISION", state: "RUNNING", stage: "SCHEMA" } : null,
+    checklist: { done: 0, total: 7 },
+  })
+  const request = (id: number, kind: string, state: string): RequestRow => ({
+    id,
+    kind,
+    state,
+    stage: "SCHEMA",
+    requestedBy: "Pat",
+    requestedAt: null,
+    finishedAt: null,
+    attempts: 1,
+    message: null,
+  })
+  const detail = (c: CustomerSummary, requests: RequestRow[]): CustomerDetail => ({
+    customer: c,
+    checklist: { items: [], done: 0, total: 7, countsRead: true },
+    requests,
+    runs: [],
+  })
+
+  it("follows a PROVISIONING customer only while its request is open", () => {
+    expect(isBeingProvisioned(customer("PROVISIONING", true))).toBe(true)
+    expect(isBeingProvisioned(customer("PROVISIONING", false))).toBe(false)
+    expect(isBeingProvisioned(customer("ACTIVE", false))).toBe(false)
+    expect(isBeingProvisioned(customer("ACTIVE", true))).toBe(false)
+  })
+
+  it("a failed provisioning: the newest PROVISION request FAILED, nothing open", () => {
+    const failed = request(9, "PROVISION", "FAILED")
+    expect(failedProvision(detail(customer("PROVISIONING", false), [failed, request(4, "PROVISION", "FAILED")]))).toBe(failed)
+    expect(failedProvision(detail(customer("PROVISIONING", false), [request(10, "PROVISION", "DONE"), failed]))).toBeNull()
+    expect(failedProvision(detail(customer("PROVISIONING", true), [failed]))).toBeNull()
+    expect(failedProvision(detail(customer("ACTIVE", false), [request(11, "MIGRATE", "FAILED")]))).toBeNull()
   })
 })
 

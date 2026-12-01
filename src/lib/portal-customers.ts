@@ -161,6 +161,25 @@ export function checklistWords(key: string): string {
   return CHECKLIST_WORDS[key] ?? key
 }
 
+// ---------- Following provisioning ----------
+
+/** A provisioning customer's page asks again this often (the worker itself polls every 5 s). */
+export const POLL_MS = 3_000
+/** ... and stops after this long, so a stopped worker doesn't mean asking for ever (Refresh starts again). */
+export const POLL_LIMIT_MS = 10 * 60_000
+
+/** PROVISIONING with a request the worker has (QUEUED or RUNNING): the customer's page follows it. */
+export function isBeingProvisioned(customer: CustomerSummary): boolean {
+  return customer.status === PROVISIONING && customer.openRequest !== null
+}
+
+/** The newest PROVISION request when it FAILED and nothing is open: the page says so and offers retry. */
+export function failedProvision(detail: CustomerDetail): RequestRow | null {
+  if (detail.customer.status !== PROVISIONING || detail.customer.openRequest) return null
+  const latest = detail.requests.find((request) => request.kind === "PROVISION")
+  return latest?.state === "FAILED" ? latest : null
+}
+
 // ---------- Refusals ----------
 
 export const RECENT_SIGN_IN_REQUIRED = "RECENT_SIGN_IN_REQUIRED"
