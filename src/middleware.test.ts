@@ -35,7 +35,18 @@ describe("the portal's address", () => {
     expect(direct.headers.get("location")).toBe("http://admin.pos.localhost:3200/portal")
   })
 
-  it.each(["/portal", "/portal/sign-in", "/portal/not-authorised", "/_next/static/chunks/main.js", "/icon.svg", "/api/portal/me"])(
+  it.each([
+    "/portal",
+    "/portal/sign-in",
+    "/portal/not-authorised",
+    "/portal/customers/new",
+    "/portal/customers/acme",
+    "/portal/audit",
+    "/_next/static/chunks/main.js",
+    "/icon.svg",
+    "/api/portal/me",
+    "/api/portal/customers",
+  ])(
     "serves %s",
     (path) => {
       expect(passedOn(at("admin.pos.localhost", path))).toBe(true)
@@ -53,7 +64,15 @@ describe("the portal's address", () => {
 })
 
 describe("a customer's address", () => {
-  it.each(["/portal", "/portal/", "/portal/sign-in", "/portal/not-authorised"])("answers %s with a plain 404", async (path) => {
+  it.each([
+    "/portal",
+    "/portal/",
+    "/portal/sign-in",
+    "/portal/not-authorised",
+    "/portal/customers/new",
+    "/portal/customers/acme",
+    "/portal/audit",
+  ])("answers %s with a plain 404", async (path) => {
     const response = at("demo.pos.localhost", path)
     expect(response.status).toBe(404)
     expect(await response.text()).toBe("")

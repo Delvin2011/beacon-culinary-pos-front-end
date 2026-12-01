@@ -12,6 +12,13 @@ export const PORTAL_NAME = "OptimumSCS portal"
 export const PORTAL_HOME = "/portal"
 export const PORTAL_SIGN_IN = "/portal/sign-in"
 export const PORTAL_NOT_AUTHORISED = "/portal/not-authorised"
+// T3-3: the operator's pages (PORTAL_HOME is the customer list).
+export const PORTAL_NEW_CUSTOMER = "/portal/customers/new"
+export const PORTAL_AUDIT = "/portal/audit"
+
+export function portalCustomerPage(slug: string): string {
+  return `/portal/customers/${encodeURIComponent(slug)}`
+}
 
 // The backend's sign-in with Microsoft (Entra ID); ?fresh=true asks Microsoft for the account again.
 export const PORTAL_SIGN_IN_API = "/portal/oauth2/authorization/entra"
