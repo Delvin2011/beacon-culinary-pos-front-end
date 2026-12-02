@@ -12,9 +12,9 @@ Code: `src/app/portal/(operator)/` (the pages), `src/components/portal/` (the fr
 
 ## 1. The screens and what each calls
 
-Every page is inside the signed-in frame (`portal-shell.tsx`): `GET /api/portal/me` (which sets `XSRF-TOKEN`), a
-header with the operator's name and **Sign out**, and a nav, **Customers** and **Audit log**. The page renders only
-once the operator is known. Every call goes through `apiFetch` (`usePortalCall`): never cached, `X-XSRF-TOKEN` on
+Every page is inside the signed-in frame (`portal-shell.tsx`): `GET /api/portal/me` (`{name, email, baseDomain}`;
+it sets `XSRF-TOKEN`), a header with the operator's name and **Sign out**, and a nav, **Customers** and **Audit log**.
+The page renders only once the operator is known, and reads it with `usePortalOperator()`. Every call goes through `apiFetch` (`usePortalCall`): never cached, `X-XSRF-TOKEN` on
 every write.
 
 | Screen | Address | Calls |
@@ -39,9 +39,9 @@ every write.
 None once the customer is ARCHIVED. Which status allows which action is the backend's: a button shown at the wrong
 time is refused with `WRONG_STATUS` (and the like), in words.
 
-**The address preview.** The API gives no base domain; a customer's address is `<slug>.<base domain>` and the portal's
-is `admin.<base domain>`, so the form replaces the portal's own first label with the slug (scheme and port kept). Once
-created, the backend's own address is shown. The list and the customer's page link the backend's `address` (a host
+**The address preview.** `<slug>.<baseDomain>`, `baseDomain` from `GET /api/portal/me` (the backend's
+`app.customers.base-domain`), on the scheme and port the portal is reached by; no preview without it. Once created,
+the backend's own address is shown. The list and the customer's page link the backend's `address` (a host
 name) on the portal's scheme and port.
 
 ## 2. Refusals in words
@@ -66,7 +66,7 @@ without words of its own ("The portal refused this.").
 | `NO_FIRST_ADMIN` | This customer has no first admin waiting to set up their sign-in. |
 | `FIRST_ADMIN_SET_UP` | An admin has already signed in. More admins are added from the customer's own staff screen. |
 | `CUSTOMER_NOT_FOUND` | There is no such customer. |
-| `RECENT_SIGN_IN_REQUIRED` | For safety, this needs a sign-in within the last 10 minutes. Sign in again, then open the customer and repeat the action. |
+| `RECENT_SIGN_IN_REQUIRED` | For safety, this needs a sign-in within the last 10 minutes. Sign in again: you'll come back to this page. Then do it again. |
 | `REFUSED` | The platform refused this change. (In the backend's code, not its doc: a status change `PlatformCustomers` refused) |
 | `INVALID_PAGE` | That page of the audit log can't be shown. (In the backend's code, not its doc) |
 
@@ -101,23 +101,24 @@ real browser). Send it to the first admin over a private channel (the backend's 
   page. Both from any call, polling included.
 - **`RECENT_SIGN_IN_REQUIRED`** (401, archive today): the dialog explains why and offers **Sign in again**, a link to
   the backend's `details.signInUrl` (only a path on this site; otherwise the portal's own `?fresh=true` sign-in), so
-  Microsoft asks for the account again. The action is **not** repeated by itself: after the sign-in the backend
-  returns to `/`, the customer list; the operator opens the customer and does it again.
+  Microsoft asks for the account again. The backend's `signInUrl` carries the page the refused request came from
+  (`&returnTo=/portal/customers/<slug>`, from the browser's `Referer`), so the sign-in brings the operator back to that
+  page. The action is **not** repeated by itself: back on the page, the operator does it again.
 - **CSRF:** `apiFetch` sends the `XSRF-TOKEN` cookie's value as `X-XSRF-TOKEN` on every write (T3-1).
 
 ## 6. Tests
 
 | Test | Proves |
 |---|---|
-| `src/lib/portal-customers.test.ts` | The paths; every code's words and field; the slug's format (good and bad, reserved names left to the backend); the address preview; when to poll; a failed provisioning |
+| `src/lib/portal-customers.test.ts` | The paths; every code's words and field; the slug's format (good and bad, reserved names left to the backend); a customer's address as a link; when to poll; a failed provisioning |
 | `src/lib/no-reserved-names.test.ts` | No source file lists the reserved names |
-| `src/components/portal/portal-shell.test.tsx` | The frame: the operator, sign-out with `_csrf`, the nav, 401 / 403 / unreachable; `usePortalCall` (no-store, CSRF, 401, 403, `RECENT_SIGN_IN_REQUIRED` back to the caller) |
-| `src/app/portal/(operator)/customers.test.tsx` | The list (every column, loaded once and on Refresh only) and the form (format only, the preview, 202, each refusal next to its field, `RESERVED_SLUG` from the backend) |
+| `src/components/portal/portal-shell.test.tsx` | The frame: the operator (and its `baseDomain`, shared with the pages), sign-out with `_csrf`, the nav, 401 / 403 / unreachable; `usePortalCall` (no-store, CSRF, 401, 403, `RECENT_SIGN_IN_REQUIRED` back to the caller) |
+| `src/app/portal/(operator)/customers.test.tsx` | The list (every column, loaded once and on Refresh only) and the form (format only, the preview from `baseDomain` and none without it, 202, each refusal next to its field, `RESERVED_SLUG` from the backend) |
 | `src/app/portal/(operator)/customer.test.tsx` | A customer's page and its polling (only while provisioning; stops on ACTIVE, FAILED, leaving, 401, 10 minutes) |
-| `src/app/portal/(operator)/customer-actions.test.tsx` | Each action with success and refusal; reason and typed slug; the recent sign-in not repeated; the link once, copyable, stored nowhere |
+| `src/app/portal/(operator)/customer-actions.test.tsx` | Each action with success and refusal; reason and typed slug; the recent sign-in to `signInUrl` as given (`returnTo` included), not repeated, nor on coming back; the link once, copyable, stored nowhere |
 | `src/app/portal/(operator)/audit.test.tsx` | The audit log: columns, paging, refusal |
 | `src/middleware.test.ts` | The new pages served at the portal's address, a 404 at a customer's |
-| `e2e/portal-customers.spec.ts` | In a real browser, the API mocked with state: a full onboarding (create, ACTIVE, the link once and in no browser storage, suspend, reactivate, archive after a recent sign-in, the audit log, CSRF on every write); a failed provisioning and Retry; the list never polled |
+| `e2e/portal-customers.spec.ts` | In a real browser, the API mocked with state: a full onboarding (create, ACTIVE, the link once and in no browser storage, suspend, reactivate, archive after a recent sign-in that comes back to the customer's page (the archive's `Referer` is that page) without repeating it, the audit log, CSRF on every write); a failed provisioning and Retry; the list never polled |
 | `e2e/portal.spec.ts` | T3-1's checks, the list at `/portal`, the new pages a 404 at a customer's address |
 | The stack spec's portal test | Signed out: the new pages go to sign-in, the customer and audit API 401, a create without a session or token refused; the new pages and the API an empty 404 at both customers (`docs/2026-11-25-customer-responses.md`, section 8) |
 
@@ -153,8 +154,8 @@ Signing in needs a person at Microsoft (MFA), so no test does it. With a throwaw
    currently unavailable for this site."
 10. **Reactivate**: Active. The private window, **Try again** (or reload): the customer's screens again.
 11. **Archive**, reason "Owner's check", type the slug. If your sign-in is older than 10 minutes, the dialog asks you to
-   sign in again: **Sign in again**, Microsoft asks for your account, you land on the customer list; open the
-   customer and archive again (it isn't repeated by itself). The status is Archived, and no actions remain. The
+   sign in again: **Sign in again**, Microsoft asks for your account, and you come back to this customer's page;
+   archive again (it isn't repeated by itself). The status is Archived, and no actions remain. The
    private window, reload: "This address isn't set up." (within the directory's refresh, 30 s).
 
 **The audit log.**
@@ -167,11 +168,5 @@ address no longer answers; it stays in the list as Archived. Use a new `chk-` na
 
 ## 8. Open items
 
-- **The base domain** isn't in the API; the preview takes it from the portal's own address (section 1). If the
-  backend's `app.customers.base-domain` ever differed from the portal's, the preview would be wrong (the created
-  address shown is still the backend's). A `baseDomain` field from the backend would settle it.
-- **After a fresh sign-in** the backend returns to `/` (the customer list), not the page the operator was on.
-- **The backend's docs** list five reserved names in `2026-11-30-operator-sign-in.md` (section 2) and nineteen in
-  `2026-12-01-customer-management.md`; the frontend copies neither.
 - **Codes not translated:** request kinds and states, run stages and outcomes, audit actions and results are shown as
   the backend's codes (the portal is for operators).
