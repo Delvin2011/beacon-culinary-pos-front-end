@@ -2,11 +2,15 @@
 // the backend's T3-2 answers it (docs/2026-12-01-customer-management.md), with state: a created customer is
 // PROVISIONING until the page has asked twice, then ACTIVE (or its request FAILED, for a slug with "fails"). The
 // operator is signed in; an archive asks for a recent sign-in once (RECENT_SIGN_IN_REQUIRED), as the backend does
-// when the sign-in is older than 10 minutes. The portal's address is admin.pos.localhost:3200, mapped to this machine.
+// when the sign-in is older than 10 minutes, and, as the backend does since the T3 follow-up, its signInUrl carries
+// the page the request came from (its Referer) as returnTo, where the sign-in lands. /portal/me gives the base domain.
+// The portal's address is admin.pos.localhost:3200, mapped to this machine.
 import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test"
 
 const PORTAL = "http://admin.pos.localhost:3200"
-const OPERATOR = { name: "Pat Operator", email: "pat@example.com" }
+const OPERATOR = { name: "Pat Operator", email: "pat@example.com", baseDomain: "pos.localhost" }
+// The backend's PortalReturnPath: a portal page's path, nothing else.
+const RETURN_PATH = /^\/portal(?:\/[A-Za-z0-9_-]+)+$/
 const XSRF = "e2e-csrf-token"
 const FRESH_SIGN_IN = "/api/portal/oauth2/authorization/entra?fresh=true"
 const LINK_TOKEN = "e2e-first-admin-token-0123456789"
@@ -45,6 +49,7 @@ interface Backend {
   detailGets: number
   recentSignIn: boolean
   freshSignIns: number
+  referers: string[]
 }
 
 let ids = 100
@@ -104,7 +109,7 @@ function queue(customer: Customer, attempts: number) {
 async function portalContext(browser: import("@playwright/test").Browser) {
   const context = await browser.newContext({ baseURL: PORTAL, serviceWorkers: "allow" })
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: PORTAL })
-  const backend: Backend = { customers: new Map(), audit: [], posts: [], detailGets: 0, recentSignIn: false, freshSignIns: 0 }
+  const backend: Backend = { customers: new Map(), audit: [], posts: [], detailGets: 0, recentSignIn: false, freshSignIns: 0, referers: [] }
   const reply = (route: Route, status: number, body?: unknown, headers: Record<string, string> = {}) =>
     route.fulfill({ status, contentType: "application/json", headers, body: body === undefined ? "" : JSON.stringify(body) })
   const refuse = (route: Route, status: number, code: string, details?: Record<string, unknown>) =>
@@ -120,7 +125,8 @@ async function portalContext(browser: import("@playwright/test").Browser) {
     if (path === "/portal/oauth2/authorization/entra") {
       backend.freshSignIns += 1
       backend.recentSignIn = true
-      return route.fulfill({ status: 302, headers: { Location: "/" }, body: "" })
+      const returnTo = new URL(request.url()).searchParams.get("returnTo") ?? ""
+      return route.fulfill({ status: 302, headers: { Location: RETURN_PATH.test(returnTo) ? returnTo : "/" }, body: "" })
     }
     if (path === "/portal/audit") return reply(route, 200, { items: [...backend.audit].reverse(), page: 0, size: 50, hasMore: false })
     if (method === "POST") {
@@ -175,7 +181,12 @@ async function portalContext(browser: import("@playwright/test").Browser) {
       case "archive":
         if (!backend.recentSignIn) {
           audit("CUSTOMER_ARCHIVE", customer.slug, "REFUSED", "RECENT_SIGN_IN_REQUIRED")
-          return refuse(route, 401, "RECENT_SIGN_IN_REQUIRED", { signInUrl: FRESH_SIGN_IN })
+          // The page the request came from, when it is one of the portal's own (the browser's Referer).
+          const referer = request.headers()["referer"] ?? ""
+          backend.referers.push(referer)
+          const from = referer.startsWith(`${PORTAL}/`) ? new URL(referer).pathname : ""
+          const signInUrl = RETURN_PATH.test(from) ? `${FRESH_SIGN_IN}&returnTo=${encodeURIComponent(from)}` : FRESH_SIGN_IN
+          return refuse(route, 401, "RECENT_SIGN_IN_REQUIRED", { signInUrl })
         }
         customer.status = "ARCHIVED"
         audit("CUSTOMER_ARCHIVE", customer.slug, "SUCCEEDED", null, reason)
@@ -272,7 +283,8 @@ test("an operator onboards a customer: create, ACTIVE, the link once, suspend, r
   await dialog(page).getByRole("button", { name: "Reactivate" }).click()
   await expect(status(page)).toHaveText("Active")
 
-  // Archive: a reason and the slug typed; the backend wants a recent sign-in first. Not repeated by itself.
+  // Archive: a reason and the slug typed; the backend wants a recent sign-in first, then brings the operator back to
+  // this page. Not repeated by itself.
   const archive = async () => {
     await actions(page).getByRole("button", { name: "Archive" }).click()
     await dialog(page).getByLabel("Reason").fill("Contract ended")
@@ -282,12 +294,15 @@ test("an operator onboards a customer: create, ACTIVE, the link once, suspend, r
   }
   await archive()
   await expect(dialog(page)).toContainText("this needs a sign-in within the last 10 minutes")
+  expect(backend.referers, "the browser names the page the archive came from").toEqual([`${PORTAL}/portal/customers/e2e-foods`])
+  await expect(dialog(page).getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", `${FRESH_SIGN_IN}&returnTo=%2Fportal%2Fcustomers%2Fe2e-foods`)
   await dialog(page).getByRole("link", { name: "Sign in again" }).click()
-  await page.waitForURL(`${PORTAL}/portal`)
+  await page.waitForURL(`${PORTAL}/portal/customers/e2e-foods`)
   expect(backend.freshSignIns).toBe(1)
+  await expect(status(page)).toHaveText("Active")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
   await page.waitForTimeout(1_000)
   expect(backend.posts.filter((post) => post.path.endsWith("/archive")), "the archive not repeated by itself").toHaveLength(1)
-  await page.getByRole("link", { name: "E2E Foods" }).click()
   await archive()
   await expect(status(page)).toHaveText("Archived")
   await expect(page.getByRole("group", { name: "Actions" })).toHaveCount(0)

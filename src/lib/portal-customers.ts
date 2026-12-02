@@ -201,7 +201,7 @@ const REFUSAL_WORDS: Record<string, string> = {
   FIRST_ADMIN_SET_UP: "An admin has already signed in. More admins are added from the customer's own staff screen.",
   CUSTOMER_NOT_FOUND: "There is no such customer.",
   RECENT_SIGN_IN_REQUIRED:
-    "For safety, this needs a sign-in within the last 10 minutes. Sign in again, then open the customer and repeat the action.",
+    "For safety, this needs a sign-in within the last 10 minutes. Sign in again: you'll come back to this page. Then do it again.",
   REFUSED: "The platform refused this change.",
   INVALID_PAGE: "That page of the audit log can't be shown.",
 }
