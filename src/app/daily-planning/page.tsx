@@ -7,8 +7,8 @@ import { CheckCircle2, Circle } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 import { canManageMenu, canReviewMealStock, isAdminRole } from "@/lib/roles"
 import { AppSidebar } from "@/components/app-sidebar"
+import { BackOfficeBreadcrumb } from "@/components/back-office-breadcrumb"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -946,15 +946,7 @@ export default function DailyPlanningPage() {
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem className="hidden md:block">Admin</BreadcrumbItem>
-                <BreadcrumbSeparator className="hidden md:block" />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>Daily Planning</BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+            <BackOfficeBreadcrumb />
           </div>
         </header>
 

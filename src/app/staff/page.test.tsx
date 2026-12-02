@@ -5,7 +5,7 @@ import { AuthProvider } from "@/contexts/auth-context"
 import StaffPage from "@/app/staff/page"
 import { blockLabel, lockLabel, type StaffBlock, type StaffLock, type StaffMember } from "@/lib/staff"
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/staff" }))
 vi.mock("@/components/app-sidebar", () => ({ AppSidebar: () => null }))
 vi.mock("@/components/ui/sidebar", () => ({
   SidebarProvider: ({ children }: { children: ReactNode }) => <div>{children}</div>,

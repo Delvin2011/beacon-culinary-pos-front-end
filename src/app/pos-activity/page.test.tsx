@@ -7,6 +7,7 @@ import PosActivityPage from "@/app/pos-activity/page"
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/pos-activity",
 }))
 vi.mock("@/components/app-sidebar", () => ({ AppSidebar: () => null }))
 vi.mock("@/components/ui/sidebar", () => ({

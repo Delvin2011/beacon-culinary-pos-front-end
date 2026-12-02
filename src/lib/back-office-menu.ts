@@ -148,3 +148,22 @@ export function activeEntry(pathname: string): { group: MenuGroup | null; item: 
   }
   return found
 }
+
+export interface Crumb {
+  title: string
+  // Set when the crumb leads somewhere: the item's own page, from a page below it.
+  href?: string
+}
+
+// The breadcrumb for a page, from the same menu: [group ›] item, and `current` (the page's own name) on a page below
+// the item (Stock › Inventory › Purchase Order; Reports › a report). A page outside the menu: `current` alone.
+export function breadcrumbTrail(pathname: string, current?: string): Crumb[] {
+  const found = activeEntry(pathname)
+  if (!found) return current ? [{ title: current }] : []
+  const below = current !== undefined && pathname !== found.item.url
+  return [
+    ...(found.group ? [{ title: found.group.title }] : []),
+    below ? { title: found.item.title, href: found.item.url } : { title: found.item.title },
+    ...(below ? [{ title: current }] : []),
+  ]
+}

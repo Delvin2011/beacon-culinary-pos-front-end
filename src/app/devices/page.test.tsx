@@ -7,7 +7,7 @@ import type { Device, DeviceConfig, DeviceCredential } from "@/lib/devices"
 
 const push = vi.fn()
 const replace = vi.fn()
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }), usePathname: () => "/devices" }))
 vi.mock("@/components/app-sidebar", () => ({ AppSidebar: () => null }))
 vi.mock("@/components/ui/sidebar", () => ({
   SidebarProvider: ({ children }: { children: ReactNode }) => <div>{children}</div>,
