@@ -5,9 +5,11 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { SidebarProvider } from "@/components/ui/sidebar"
 
 let role: string
+// On the item's own page, so its group (if the role sees it) is open.
+const pathname = "/stock-locations"
 const authFetch = vi.fn<(path: string) => Promise<Response>>()
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { name: "Ayanda", email: "a@x.co", role }, authFetch, logout: vi.fn() }) }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/dashboard" }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => pathname }))
 
 beforeEach(() => {
   authFetch.mockReset()
@@ -22,16 +24,16 @@ const renderSidebar = () =>
     </SidebarProvider>,
   )
 
-describe("Stock locations in the sidebar", () => {
+describe("Locations in the sidebar", () => {
   it("is there for an admin", async () => {
     role = "ADMIN"
     renderSidebar()
-    expect((await screen.findByText("Stock locations")).closest("a")).toHaveAttribute("href", "/stock-locations")
+    expect((await screen.findByText("Locations")).closest("a")).toHaveAttribute("href", "/stock-locations")
   })
 
   it.each(["STOCK_ADMIN", "STOCK_CLERK", "HEAD_CHEF", "CASHIER"])("isn't there for %s", (r) => {
     role = r
     renderSidebar()
-    expect(screen.queryByText("Stock locations")).not.toBeInTheDocument()
+    expect(screen.queryByText("Locations")).not.toBeInTheDocument()
   })
 })
