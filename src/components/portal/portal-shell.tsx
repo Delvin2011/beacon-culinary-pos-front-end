@@ -1,6 +1,6 @@
 "use client"
 
-import { type ReactNode, useCallback, useEffect, useState } from "react"
+import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -8,9 +8,18 @@ import { usePortalCall } from "@/components/portal/use-portal-call"
 import { portalApiAddress, readXsrfToken } from "@/lib/api-fetch"
 import { PORTAL_AUDIT, PORTAL_HOME, PORTAL_NAME } from "@/lib/portal"
 
-interface Operator {
+export interface Operator {
   name: string
   email: string
+  /** Where customers' addresses go (<slug>.<baseDomain>), for the new-customer form's preview. */
+  baseDomain?: string
+}
+
+/** The signed-in operator from GET /portal/me, for the pages inside the frame. */
+export const PortalOperatorContext = createContext<Operator | null>(null)
+
+export function usePortalOperator(): Operator | null {
+  return useContext(PortalOperatorContext)
 }
 
 type View = { kind: "loading" } | { kind: "signed-in"; operator: Operator; csrf: string } | { kind: "unreachable" }
@@ -86,7 +95,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       </header>
       <main className="p-6">
         {view.kind === "loading" && <p className="text-sm text-muted-foreground">Loading…</p>}
-        {view.kind === "signed-in" && children}
+        {view.kind === "signed-in" && <PortalOperatorContext.Provider value={view.operator}>{children}</PortalOperatorContext.Provider>}
         {view.kind === "unreachable" && (
           <div className="flex items-center gap-4">
             <p className="text-sm">Can&apos;t reach the portal right now.</p>

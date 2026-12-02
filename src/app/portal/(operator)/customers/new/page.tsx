@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { usePortalOperator } from "@/components/portal/portal-shell"
 import { RefusalText } from "@/components/portal/refusal-text"
 import { postJson, usePortalCall } from "@/components/portal/use-portal-call"
 import { readApiError } from "@/lib/api-error"
@@ -17,7 +18,7 @@ import {
   type NewCustomer,
   type NewCustomerField,
   SLUG_MAX,
-  customerAddressPreview,
+  customerAddressUrl,
   refusalField,
   slugFormatProblem,
 } from "@/lib/portal-customers"
@@ -42,14 +43,16 @@ export default function NewCustomerPage() {
   const [form, setForm] = useState<NewCustomer>(EMPTY)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
-  const [where, setWhere] = useState<{ protocol: string; host: string } | null>(null)
+  const baseDomain = usePortalOperator()?.baseDomain
+  const [where, setWhere] = useState<{ protocol: string; port: string } | null>(null)
 
   useEffect(() => {
-    setWhere({ protocol: window.location.protocol, host: window.location.host })
+    setWhere({ protocol: window.location.protocol, port: window.location.port })
   }, [])
 
+  // <slug>.<baseDomain> (the backend's), on the scheme and port this page is reached by.
   const slugProblem = form.slug ? slugFormatProblem(form.slug) : null
-  const preview = where && form.slug && !slugProblem ? customerAddressPreview(form.slug, where) : null
+  const preview = where && baseDomain && form.slug && !slugProblem ? customerAddressUrl(`${form.slug}.${baseDomain}`, where) : null
 
   const set = (key: NewCustomerField, value: string) => {
     setForm((current) => ({ ...current, [key]: key === "slug" ? value.trim() : value }))

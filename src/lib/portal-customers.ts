@@ -4,7 +4,6 @@
 // checks only the slug's format before sending, and shows each refusal's code in words.
 
 import { format } from "date-fns"
-import { PORTAL_HOST_LABEL } from "@/lib/portal"
 
 export const CUSTOMERS_API = "/portal/customers"
 export const AUDIT_API = "/portal/audit"
@@ -202,7 +201,7 @@ const REFUSAL_WORDS: Record<string, string> = {
   FIRST_ADMIN_SET_UP: "An admin has already signed in. More admins are added from the customer's own staff screen.",
   CUSTOMER_NOT_FOUND: "There is no such customer.",
   RECENT_SIGN_IN_REQUIRED:
-    "For safety, this needs a sign-in within the last 10 minutes. Sign in again, then open the customer and repeat the action.",
+    "For safety, this needs a sign-in within the last 10 minutes. Sign in again: you'll come back to this page. Then do it again.",
   REFUSED: "The platform refused this change.",
   INVALID_PAGE: "That page of the audit log can't be shown.",
 }
@@ -248,17 +247,9 @@ export function slugFormatProblem(slug: string): string | null {
 }
 
 /**
- * The address a slug would get, for the form's preview: the portal is at admin.<base domain> and a customer at
- * <slug>.<base domain> (the backend's app.customers.base-domain), so the portal's own address gives it. Null when the
- * page isn't at a portal address. The customer's page shows the backend's own address once created.
+ * A customer's address (the backend's host name) as a link, on the scheme and port the portal is reached by. Also the
+ * new-customer form's preview, for `<slug>.<baseDomain>` (baseDomain from GET /portal/me).
  */
-export function customerAddressPreview(slug: string, where: { protocol: string; host: string }): string | null {
-  const [first, ...rest] = where.host.split(".")
-  if (first.toLowerCase() !== PORTAL_HOST_LABEL || rest.length === 0) return null
-  return `${where.protocol}//${slug}.${rest.join(".")}`
-}
-
-/** A customer's address (the backend's host name) as a link, on the scheme and port the portal is reached by. */
 export function customerAddressUrl(address: string, where: { protocol: string; port: string }): string {
   return `${where.protocol}//${address}${where.port ? `:${where.port}` : ""}`
 }

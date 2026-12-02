@@ -299,6 +299,29 @@ describe("a recent sign-in (RECENT_SIGN_IN_REQUIRED)", () => {
     expect(posts).toHaveLength(1)
   })
 
+  // The backend's signInUrl carries the page the refusal came from (returnTo), so the sign-in comes back here.
+  it("links to signInUrl as given, returnTo included; back on the page, nothing is sent again", async () => {
+    const back = `${SIGN_IN}&returnTo=%2Fportal%2Fcustomers%2Facme`
+    answer = () => refusal(401, "RECENT_SIGN_IN_REQUIRED", { signInUrl: back })
+    const page = render(<CustomerPage />)
+    await screen.findByRole("heading", { name: "Acme Foods" })
+    press("Archive")
+    type("Reason", "Contract ended")
+    type(/to confirm/, "acme")
+    confirm("Archive")
+    expect(await within(dialog()).findByRole("link", { name: "Sign in again" })).toHaveAttribute("href", back)
+    expect(dialog()).toHaveTextContent("Sign in again: you'll come back to this page. Then do it again.")
+    expect(posts).toHaveLength(1)
+
+    // The sign-in leaves the page and the backend brings the operator back to it: a fresh page, which only reads.
+    page.unmount()
+    render(<CustomerPage />)
+    await screen.findByRole("heading", { name: "Acme Foods" })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(posts, "the archive not repeated on coming back").toHaveLength(1)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
   it("a sign-in address not on this site: the portal's own fresh sign-in instead", async () => {
     answer = () => refusal(401, "RECENT_SIGN_IN_REQUIRED", { signInUrl: "https://elsewhere.example/steal" })
     await open()
