@@ -3,7 +3,7 @@
 // shown only once the operator is known; usePortalCall's session handling for the pages' own calls.
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { PortalShell } from "@/components/portal/portal-shell"
+import { PortalShell, usePortalOperator } from "@/components/portal/portal-shell"
 import { usePortalCall } from "@/components/portal/use-portal-call"
 
 const replace = vi.fn()
@@ -48,6 +48,20 @@ describe("the portal's signed-in frame", () => {
     expect(form.getAttribute("action")).toBe("/api/portal/logout")
     expect((form.querySelector('input[name="_csrf"]') as HTMLInputElement).value).toBe(TOKEN)
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("shares the operator from /me, baseDomain included, with the page", async () => {
+    fetchMock.mockResolvedValue(json(200, { ...OPERATOR, baseDomain: "pos.localhost" }))
+    function Page() {
+      const operator = usePortalOperator()
+      return <p>The base domain: {operator?.baseDomain}</p>
+    }
+    render(
+      <PortalShell>
+        <Page />
+      </PortalShell>,
+    )
+    expect(await screen.findByText("The base domain: pos.localhost")).toBeInTheDocument()
   })
 
   it.each([

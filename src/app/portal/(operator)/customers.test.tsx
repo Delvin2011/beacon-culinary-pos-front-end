@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import PortalHomePage from "@/app/portal/(operator)/page"
 import NewCustomerPage from "@/app/portal/(operator)/customers/new/page"
+import { type Operator, PortalOperatorContext } from "@/components/portal/portal-shell"
 import type { CustomerSummary } from "@/lib/portal-customers"
 
 const replace = vi.fn()
@@ -19,6 +20,14 @@ vi.mock("next/navigation", () => ({
 
 const fetchMock = vi.fn<typeof fetch>()
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
+// The operator as the frame shares it (GET /portal/me), with the backend's base domain.
+const OPERATOR: Operator = { name: "Pat Operator", email: "pat@example.com", baseDomain: "pos.localhost" }
+const renderForm = (operator: Operator = OPERATOR) =>
+  render(
+    <PortalOperatorContext.Provider value={operator}>
+      <NewCustomerPage />
+    </PortalOperatorContext.Provider>,
+  )
 const refusal = (status: number, code: string) => json(status, { error: "The backend's own words.", code })
 
 const ACME: CustomerSummary = {
@@ -136,8 +145,8 @@ describe("the new-customer form", () => {
   const VALID = { "Address name": "acme-foods", "Customer name": "Acme Foods", "First admin's name": "Sam Admin", "First admin's email": "sam@acme.test" }
   const create = () => fireEvent.click(screen.getByRole("button", { name: "Create customer" }))
 
-  it("previews the address from the portal's own address as the slug is typed; the format's problem instead", () => {
-    render(<NewCustomerPage />)
+  it("previews the address from the backend's baseDomain as the slug is typed; the format's problem instead", () => {
+    renderForm()
     expect(screen.getByText(/Lower-case letters, digits and single hyphens, 3-40/)).toBeInTheDocument()
     fill({ "Address name": "acme-foods" })
     expect(screen.getByText("https://acme-foods.pos.localhost")).toBeInTheDocument()
@@ -147,8 +156,21 @@ describe("the new-customer form", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("takes the base domain from the backend, not from the portal's own address", () => {
+    renderForm({ ...OPERATOR, baseDomain: "pos.optimumscs.com" })
+    fill({ "Address name": "acme-foods" })
+    expect(screen.getByText("https://acme-foods.pos.optimumscs.com")).toBeInTheDocument()
+  })
+
+  it("no baseDomain from the backend: no preview, the format's hint stays", () => {
+    renderForm({ name: OPERATOR.name, email: OPERATOR.email })
+    fill({ "Address name": "acme-foods" })
+    expect(screen.queryByText(/acme-foods\./)).not.toBeInTheDocument()
+    expect(screen.getByText(/Lower-case letters, digits and single hyphens, 3-40/)).toBeInTheDocument()
+  })
+
   it.each(["ab", "Acme", "acme--foods", "-acme", "acme_foods"])("refuses the format of %j without calling the backend", (slug) => {
-    render(<NewCustomerPage />)
+    renderForm()
     fill({ ...VALID, "Address name": slug })
     create()
     expect(screen.getByRole("alert")).toBeInTheDocument()
@@ -158,7 +180,7 @@ describe("the new-customer form", () => {
 
   it("on 202: posts the four fields and goes to the customer's page", async () => {
     fetchMock.mockResolvedValue(json(202, { slug: "acme-foods", status: "PROVISIONING", requestId: 12 }))
-    render(<NewCustomerPage />)
+    renderForm()
     fill({ ...VALID, "Customer name": "  Acme Foods  " })
     create()
     await waitFor(() => expect(push).toHaveBeenCalledWith("/portal/customers/acme-foods"))
@@ -178,7 +200,7 @@ describe("the new-customer form", () => {
     ["acme", 400, "INVALID_FIRST_ADMIN_EMAIL", "First admin's email", /isn't a valid email/],
   ])("slug %s refused %i %s: shown in words next to %s, with the code", async (slug, status, code, label, words) => {
     fetchMock.mockResolvedValue(refusal(status, code))
-    render(<NewCustomerPage />)
+    renderForm()
     fill({ ...VALID, "Address name": slug })
     create()
     const field = screen.getByLabelText(label)
@@ -192,7 +214,7 @@ describe("the new-customer form", () => {
 
   it("an unknown refusal: generic words above the form, the code shown", async () => {
     fetchMock.mockResolvedValue(refusal(409, "SOMETHING_NEW"))
-    render(<NewCustomerPage />)
+    renderForm()
     fill(VALID)
     create()
     expect(await screen.findByRole("alert")).toHaveTextContent("The portal refused this.(SOMETHING_NEW)")
@@ -200,7 +222,7 @@ describe("the new-customer form", () => {
 
   it("the network fails: says so", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"))
-    render(<NewCustomerPage />)
+    renderForm()
     fill(VALID)
     create()
     expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the portal right now.")
@@ -208,7 +230,7 @@ describe("the new-customer form", () => {
 
   it("the session ended (401): the sign-in page", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }))
-    render(<NewCustomerPage />)
+    renderForm()
     fill(VALID)
     create()
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/sign-in"))

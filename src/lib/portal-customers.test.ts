@@ -1,11 +1,10 @@
-// T3-3: the portal's customer helpers: paths, words for every refusal code, the slug's format, the address preview.
+// T3-3: the portal's customer helpers: paths, words for every refusal code, the slug's format, a customer's address.
 import { describe, expect, it } from "vitest"
 import {
   type CustomerDetail,
   type CustomerSummary,
   type RequestRow,
   checklistWords,
-  customerAddressPreview,
   customerAddressUrl,
   customerApi,
   failedProvision,
@@ -81,21 +80,10 @@ describe("the slug's format (format only)", () => {
   })
 })
 
-describe("the address preview", () => {
-  it("is the slug in place of the portal's first label, port kept", () => {
-    expect(customerAddressPreview("acme", { protocol: "https:", host: "admin.pos.localhost" })).toBe("https://acme.pos.localhost")
-    expect(customerAddressPreview("acme", { protocol: "https:", host: "admin.pos.optimumscs.com" })).toBe("https://acme.pos.optimumscs.com")
-    expect(customerAddressPreview("acme", { protocol: "http:", host: "admin.pos.localhost:3200" })).toBe("http://acme.pos.localhost:3200")
-  })
-
-  it("a created customer's address links on the portal's scheme and port", () => {
+describe("a customer's address as a link", () => {
+  it("on the portal's scheme and port", () => {
     expect(customerAddressUrl("acme.pos.localhost", { protocol: "https:", port: "" })).toBe("https://acme.pos.localhost")
     expect(customerAddressUrl("acme.pos.localhost", { protocol: "http:", port: "3200" })).toBe("http://acme.pos.localhost:3200")
-  })
-
-  it("none away from a portal address", () => {
-    expect(customerAddressPreview("acme", { protocol: "http:", host: "127.0.0.1:3200" })).toBeNull()
-    expect(customerAddressPreview("acme", { protocol: "https:", host: "demo.pos.localhost" })).toBeNull()
   })
 })
 
