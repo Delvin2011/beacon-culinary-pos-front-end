@@ -112,6 +112,12 @@ const data = {
           url: "/stock-locations",
           access: "admin" as const,
         },
+        {
+          // T3-4: loading the customer's data from CSV files.
+          title: "Import",
+          url: "/import",
+          access: "admin" as const,
+        },
       ],
     },
     {

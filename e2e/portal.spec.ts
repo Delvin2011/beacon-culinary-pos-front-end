@@ -102,7 +102,7 @@ test("not authorised: a sign-in with another account", async ({ browser }) => {
 
 test("the portal's address serves no customer screen, and a customer's address no portal page", async ({ browser }) => {
   const { context, page } = await portalContext(browser)
-  for (const path of ["/pos/login", "/login", "/board", "/invite", "/dashboard", "/sw.js"]) {
+  for (const path of ["/pos/login", "/login", "/board", "/invite", "/dashboard", "/import", "/sw.js"]) {
     expect((await page.goto(path))?.status(), `${path} at the portal's address`).toBe(404)
   }
   await context.close()
