@@ -998,7 +998,7 @@ export default function DailyPlanningPage() {
                   <>
                     Set them up in{" "}
                     <Link href="/meal-periods" className="underline underline-offset-2 hover:text-foreground">
-                      Admin → Meal periods
+                      Settings › Meal periods
                     </Link>
                     .
                   </>

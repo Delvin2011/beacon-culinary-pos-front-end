@@ -105,7 +105,7 @@ describe("the page", () => {
     role = "CASHIER"
     render(<ImportPage />)
     expect(replace).toHaveBeenCalled()
-    expect(screen.queryByRole("heading", { name: "Import" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Import data" })).not.toBeInTheDocument()
   })
 
   it("a 403 says only an admin can import", async () => {

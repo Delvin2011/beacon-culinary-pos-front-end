@@ -75,7 +75,7 @@ async function signInAndOpen(page: Page) {
   await page.getByRole("button", { name: "Login" }).click()
   await page.waitForURL(/\/dashboard/)
   await page.goto("/import")
-  await expect(page.getByRole("heading", { name: "Import", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Import data", level: 1 })).toBeVisible()
 }
 
 const card = (page: Page, title: string) => page.locator("[aria-labelledby]").filter({ has: page.getByRole("heading", { name: title, level: 2 }) })
@@ -170,7 +170,7 @@ test("a staff import's set-up links: once, copyable, kept nowhere, gone after a 
   expect(whileShown, "the file's contents kept").not.toContain("thandi@e2e.test")
 
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Import", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Import data", level: 1 })).toBeVisible()
   const html = await page.content()
   for (const token of TOKENS) {
     expect(html).not.toContain(token)

@@ -142,7 +142,7 @@ describe("add and rename", () => {
     fireEvent.change(within(dialog()).getByLabelText("Name"), { target: { value: "Pastry Room" } })
     fireEvent.click(within(dialog()).getByRole("button", { name: "Add location" }))
     expect(await within(dialog()).findByText("This site can have at most 3 active locations, the primary included. Deactivate one first.")).toBeInTheDocument()
-    expect(within(dialog()).getByRole("link", { name: "Admin → Settings" })).toHaveAttribute("href", "/site-settings")
+    expect(within(dialog()).getByRole("link", { name: "Settings › Site settings" })).toHaveAttribute("href", "/site-settings")
   })
 })
 

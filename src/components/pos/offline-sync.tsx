@@ -30,7 +30,7 @@ const salesText = (count: number) => `${count} offline sale${count === 1 ? "" : 
 
 export const SYNC_STOP_MESSAGES: Record<SyncStopReason, string> = {
   DEVICE_NOT_REGISTERED:
-    "Offline sales can't be sent: this browser isn't a registered till. A manager must register it again on Registered tills. The sales are kept on this till.",
+    "Offline sales can't be sent: this browser isn't a registered till. A manager must register it again in Settings › Till registration. The sales are kept on this till.",
   INVALID_BATCH: "Offline sales couldn't be sent: the server couldn't read what the till sent. Call support. The sales are kept on this till.",
   PAYLOAD_TOO_LARGE: "Offline sales couldn't be sent: the batch was too large. Call support. The sales are kept on this till.",
   UNSUPPORTED_MEDIA_TYPE: "Offline sales couldn't be sent: the server refused the format. Call support. The sales are kept on this till.",

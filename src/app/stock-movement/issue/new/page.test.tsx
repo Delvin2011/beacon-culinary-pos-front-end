@@ -107,6 +107,6 @@ describe("new ISSUE request", () => {
   it("says so when there is no secondary to issue to", async () => {
     locations = pickerLocations().filter((l) => l.kind === "PRIMARY")
     render(<StockMovementNewIssuePage />)
-    expect(await screen.findByText("There is no active location to issue to. An admin can add one under Admin → Stock locations.")).toBeInTheDocument()
+    expect(await screen.findByText("There is no active location to issue to. An admin can add one under Stock › Locations.")).toBeInTheDocument()
   })
 })

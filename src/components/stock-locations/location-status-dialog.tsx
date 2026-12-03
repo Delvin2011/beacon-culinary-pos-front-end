@@ -90,7 +90,7 @@ export function LocationStatusDialog({ location, onClose, onDone, onGone }: Loca
             <p>{error}</p>
             {limitReached && (
               <p className="mt-1">
-                The maximum is a site setting: <Link href="/site-settings" className="underline">Admin → Settings</Link>, group Stock.
+                The maximum is a site setting: <Link href="/site-settings" className="underline">Settings › Site settings</Link>, group Stock.
               </p>
             )}
           </div>
