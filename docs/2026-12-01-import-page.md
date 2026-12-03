@@ -1,6 +1,6 @@
 # The Import page (T3-4)
 
-A customer's admin loads the site's data from CSV files at **Admin → Import** (`/import`): locations, meal periods,
+A customer's admin loads the site's data from CSV files at **Settings › Import data** (`/import`): locations, meal periods,
 stock items, menu items, recipes and staff. The backend reads every file and applies every rule (its
 `docs/2026-12-01-csv-import.md`); the page sends the file and shows the answer. It keeps no CSV parsing and no copy of
 a rule.
@@ -10,12 +10,12 @@ Code: `src/app/import/page.tsx`, `src/components/import/` (one card per type; th
 
 ## 1. The page
 
-- **Admins only.** The sidebar shows "Import" to ADMIN only (in the Admin group). Anyone else who opens `/import` is
+- **Admins only.** The sidebar shows "Import data" to ADMIN only (in the Settings group). Anyone else who opens `/import` is
   sent to their own landing page, as on the other admin pages; a 403 from any call shows "Only an admin can import
   data." Not on the till, kitchen, bar or board (it is a back-office page), and a 404 at the portal's address.
 - **At the top:** import in the order below (each file can name what the ones before it made); check first, nothing
   is saved; importing the same file again is safe; Excel's **Save As → "CSV UTF-8 (Comma delimited)"**; tills aren't
-  imported (each till is registered from its own browser, Registered tills).
+  imported (each till is registered from its own browser, Settings › Till registration).
 - **One card per type, in the backend's order:** Locations, Meal periods, Stock items, Menu items, Recipes, Staff.
   Each: a line naming its columns and what isn't imported, **Download template**, **Choose file**, **Check file**,
   **Import**.
@@ -135,8 +135,8 @@ errors, then **Import**.
 11. **A file that isn't UTF-8:** save a template from Excel as plain "CSV (Comma delimited)" with an accented name
     (for example "Crème brûlée") and check it: "The file isn't UTF-8…", shown for the whole file.
 
-**The result.** Open Stock locations, Meal periods, Ingredient Master, the menu (Catalog Management) and Staff: the
-imported rows are there; nothing was duplicated by checking or importing twice.
+**The result.** Open Stock › Locations, Settings › Meal periods, Stock › Inventory (Ingredient Master), Menu ›
+Catalogue management and Staff: the imported rows are there; nothing was duplicated by checking or importing twice.
 
 **After.** In the portal, archive `imp-20261201` (`docs/2026-12-01-portal-screens.md`, section 7). Use a new name for
 each check.
