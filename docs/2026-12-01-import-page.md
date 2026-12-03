@@ -107,7 +107,7 @@ testcustomer.
    `https://imp-20261201.pos.localhost`. Stay in that window for the rest.
 
 **The page.**
-3. Admin → **Import**: the six cards in order, the note that tills aren't imported, and the Excel note.
+3. Settings › **Import data**: the six cards in order, the note that tills aren't imported, and the Excel note.
 4. **Download template** on each card: six files, `locations-template.csv` … `staff-template.csv`, each with its
    header and two example rows. Open one in Excel: accents and the header intact.
 
