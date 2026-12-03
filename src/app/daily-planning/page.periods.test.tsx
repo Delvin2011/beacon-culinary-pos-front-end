@@ -58,7 +58,7 @@ describe("Daily Planning meal periods", () => {
     periodsAnswer = async () => json([])
     render(<DailyPlanningPage />)
     expect(await screen.findByText(NO_PERIODS)).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Admin → Meal periods" })).toHaveAttribute("href", "/meal-periods")
+    expect(screen.getByRole("link", { name: "Settings › Meal periods" })).toHaveAttribute("href", "/meal-periods")
     expect(screen.queryByText("Loading periods…")).not.toBeInTheDocument()
     expect(screen.queryByText(ASK)).not.toBeInTheDocument()
   })
@@ -69,14 +69,14 @@ describe("Daily Planning meal periods", () => {
     render(<DailyPlanningPage />)
     expect(await screen.findByText(NO_PERIODS)).toBeInTheDocument()
     expect(screen.getByText(ASK)).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: "Admin → Meal periods" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Settings › Meal periods" })).not.toBeInTheDocument()
   })
 
   it("only an unplannable period: says which one and why", async () => {
     periodsAnswer = async () => json([ALL_DAY])
     render(<DailyPlanningPage />)
     expect(await screen.findByText("Only All Day is set up. Add a meal period for set meals to plan them.")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Admin → Meal periods" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Settings › Meal periods" })).toBeInTheDocument()
   })
 
   it("two unplannable periods, as Head Chef", async () => {

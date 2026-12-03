@@ -156,7 +156,7 @@ describe("Register this till: access and settings", () => {
     renderAs("ADMIN")
     expect(await screen.findByText("This browser is registered as Till 1.")).toBeInTheDocument()
     expect(screen.queryByLabelText(/Till name/)).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open Registered tills" })).toHaveAttribute("href", "/devices")
+    expect(screen.getByRole("link", { name: "Open Till registration" })).toHaveAttribute("href", "/devices")
   })
 })
 
@@ -213,9 +213,9 @@ describe("Register this till: outcomes", () => {
     await registerWith("Till 2", " ab 12-c ")
 
     expect(
-      screen.getByText("Serial AB12-C is already registered as Till 1. Revoke its browser (or the till) in Registered tills first."),
+      screen.getByText("Serial AB12-C is already registered as Till 1. Revoke its browser (or the till) in Till registration first."),
     ).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open Registered tills" })).toHaveAttribute("href", "/devices#device-d1")
+    expect(screen.getByRole("link", { name: "Open Till registration" })).toHaveAttribute("href", "/devices#device-d1")
   })
 
   it("confirms and joins on DEVICE_SERIAL_EXISTS", async () => {
@@ -315,7 +315,7 @@ describe("Register this till: till limit (O2)", () => {
     await registerWith("Till 4 (patio)", "NEW4SER")
 
     expect(await screen.findByText("The maximum number of tills (3) is registered. Revoke one first.")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open Registered tills" })).toHaveAttribute("href", "/devices")
+    expect(screen.getByRole("link", { name: "Open Till registration" })).toHaveAttribute("href", "/devices")
     expect(screen.getByLabelText(/Till name/)).toHaveValue("Till 4 (patio)")
   })
 

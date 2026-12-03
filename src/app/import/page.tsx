@@ -34,9 +34,9 @@ export default function ImportPage() {
   if (!allowed) return null
 
   return (
-    <DevicePageShell title="Import">
+    <DevicePageShell title="Import data">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold">Import</h1>
+        <h1 className="text-xl font-semibold">Import data</h1>
         <p className="text-sm text-muted-foreground">
           Load this site&apos;s data from CSV files, in the order below: each file can name what the ones before it made.
           Check a file first (nothing is saved), fix the rows it lists, then import it. Importing the same file again is safe:
@@ -48,7 +48,7 @@ export default function ImportPage() {
           From Excel: <span className="font-medium">Save As → &quot;CSV UTF-8 (Comma delimited)&quot;</span>, one file per
           template. Columns the template doesn&apos;t have are ignored.
         </li>
-        <li>Tills aren&apos;t imported: register each till from its own browser (Registered tills).</li>
+        <li>Tills aren&apos;t imported: register each till from its own browser (Settings › Till registration).</li>
       </ul>
 
       {forbidden && (

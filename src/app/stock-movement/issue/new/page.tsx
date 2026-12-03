@@ -174,7 +174,7 @@ export default function StockMovementNewIssuePage() {
             </p>
           ) : secondaries.length === 0 ? (
             <p role="alert" className="text-sm text-muted-foreground">
-              There is no active location to issue to. An admin can add one under Admin → Stock locations.
+              There is no active location to issue to. An admin can add one under Stock › Locations.
             </p>
           ) : (
             <LineItemSheet
